@@ -1,0 +1,178 @@
+# ecommerce_basic · Backend development standards
+
+**Laravel 12 · Monolithic REST API · MySQL**
+
+One React dashboard manages a shared product catalog for two Next.js storefronts. Both storefronts use the same backend and business rules. Keep visual differences in the frontends.
+
+These standards apply to new endpoints and changes to existing endpoints. Code snippets illustrate conventions. They do not define which features or permissions a module must offer.
+
+## 1. Tiny Controllers
+
+**Keep controllers tiny.** Each endpoint receives input, delegates the operation and returns the HTTP response. Apply the same rule to resource controllers and invokable controllers.
+
+| Responsibility | Where it belongs |
+| --- | --- |
+| Authentication and route access | Middleware |
+| Input validation and request authorization | Form Request |
+| Resource ownership | Queries scoped to the authenticated actor |
+| Business rules, writes and transaction boundaries | Action |
+| Shared operations and payment provider integration | Service |
+| Relationships, casts and reusable query scopes | Eloquent model |
+| Public fields and field names | API Resource or Resource Collection |
+| HTTP response format and status | `ApiResponse` and `HttpStatusCodeEnum` |
+| Exception mapping and localized error responses | Central exception handler |
+
+Keep inline validation, multi-step writes, transaction management, payment calls and response field mapping out of controllers. Moving that logic into private controller methods still leaves it in the controller.
+
+### Use Laravel API resource methods
+
+Resource controllers must use only the following public endpoint methods. Implement the subset the resource supports.
+
+| HTTP method | Example path | Controller method | Purpose |
+| --- | --- | --- | --- |
+| GET | `/products` | `index` | List, search, filter, sort and paginate |
+| POST | `/products` | `store` | Create a product |
+| GET | `/products/{product}` | `show` | Read one product |
+| PUT / PATCH | `/products/{product}` | `update` | Replace or partially update a product |
+| DELETE | `/products/{product}` | `destroy` | Remove a product when deletion is supported |
+
+- Use plural resource paths and singular controller names, such as `/products` and `ProductController`.
+- Use `Route::apiResource()` with `only()` or `except()` when a resource supports a subset. If only one of PUT or PATCH is supported, register that update route explicitly and exclude `update` from the resource registration.
+- Reserve `create` and `edit` for HTML form routes. Keep methods such as `getAll`, `getById`, `save`, `delete` and `searchProducts` out of API controllers.
+- Keep search on `index`. For example, use `GET /products?filter[search]=linen`.
+
+### Use invokable controllers when needed
+
+When a distinct operation falls outside the resource methods, give it a dedicated controller with one public endpoint method, `__invoke()`. Name the class after the operation, such as `LoginController`, `LogoutController` or `ChangePasswordController`.
+
+The following examples assume an authenticated admin route group with the relevant permission checks. Imports and route prefixes are omitted.
+
+```php
+Route::apiResource('products', ProductController::class)
+    ->only(['index', 'store', 'show', 'update']);
+
+Route::put('auth/password', ChangePasswordController::class);
+```
+
+The product route above deliberately excludes deletion. The password route points directly to the invokable class.
+
+**Resource example — ProductController**
+
+```php
+public function store(
+    StoreProductRequest $request,
+    CreateProductAction $action,
+): JsonResponse {
+    $product = $action->execute($request->validated());
+
+    return ApiResponse::success(
+        data: new ProductResource($product),
+        status: HttpStatusCodeEnum::CREATED,
+    );
+}
+```
+
+**Single operation — ChangePasswordController**
+
+```php
+public function __invoke(
+    ChangePasswordRequest $request,
+    ChangePasswordAction $action,
+): JsonResponse {
+    $action->execute($request->user(), $request->validated());
+
+    return ApiResponse::success(
+        message: __('auth.password_changed'),
+        status: HttpStatusCodeEnum::OK,
+    );
+}
+```
+
+The helper signatures and enum cases illustrate the intended contract. Actions return application results or raise exceptions. They never construct HTTP responses.
+
+## 2. Project structure
+
+Keep Laravel's standard directory layout. Group related classes by feature when useful.
+
+| Location | Convention |
+| --- | --- |
+| `routes/api.php` | Register the admin and storefront route groups |
+| `routes/admin.php` | Dashboard routes |
+| `routes/storefront.php` | Shared routes for both customer websites |
+| `app/Http/Controllers/Admin/` | Dashboard controllers |
+| `app/Http/Controllers/Storefront/` | Storefront controllers |
+| `app/Http/Requests/`, `app/Http/Resources/`, `app/Http/Middleware/` | HTTP input, output and access checks |
+| `app/Actions/`, `app/Services/`, `app/Models/` | Use cases, integrations and persistence |
+| `app/Enums/`, `app/Exceptions/`, `app/Helpers/` | Typed values, exceptions and shared helpers |
+| `lang/{locale}/`, `tests/Feature/` | Translations and API feature tests |
+
+Keep the initial implementation synchronous. Defer application Jobs, Events, Listeners, Repositories and Policies until a concrete requirement justifies them. Avoid duplicating an Action for each storefront.
+
+## 3. API contract
+
+- Use English identifiers. Use `camelCase` for public request and response keys, validation error keys, filters, sort fields and pagination metadata. Use `snake_case` for database columns.
+- Use a Form Request for input rules. Pass only validated fields and explicitly map writable fields. Derive the authenticated actor from the request.
+- Use API Resources for model data and Resource Collections for lists. Expose fields explicitly. Avoid returning raw models or database rows.
+- Use `ApiResponse` for a consistent JSON envelope and `HttpStatusCodeEnum` for HTTP statuses. Preserve pagination metadata and avoid nested `data.data` wrappers.
+- Localize user-facing messages, including validation and business errors. Keep translation keys stable.
+- Handle exceptions centrally. Keep SQL, stack traces, credentials and provider internals out of client responses.
+
+| Meaning | HTTP status |
+| --- | --- |
+| Success with a response body | 200 |
+| Resource created | 201 |
+| Success with an empty response body | 204 |
+| Authentication required | 401 |
+| Permission denied | 403 |
+| Resource missing or outside the caller's visible scope | 404 |
+| Conflict with current state | 409 |
+| Validation failed | 422 |
+| Rate limit exceeded | 429 |
+
+A `204` response has no JSON envelope. For a successful deletion that returns a message, use `200`.
+
+## 4. Index endpoints
+
+Use **Spatie Query Builder** (`spatie/laravel-query-builder`) for filtering, search and sorting. Apply pagination in the database.
+
+```http
+GET /products?filter[search]=linen&filter[categoryId]=8&sort=-createdAt&page=2&perPage=20
+```
+
+1. Start with the records the caller may access. Group search conditions so an `orWhere` cannot bypass that scope.
+2. Allowlist filters and sorts. Explicitly implement `filter[search]` over the approved searchable fields.
+3. Map public names such as `categoryId` and `createdAt` to `category_id` and `created_at`.
+4. Validate and cap `perPage`. Use a deterministic order with a unique tie-breaker.
+5. Eager-load the relationships the response needs. Keep database queries out of Resource serialization.
+
+## 5. Authentication and authorization
+
+- Use **Laravel Sanctum** for authentication and **Spatie Laravel Permission** (`spatie/laravel-permission`) for dashboard roles and permissions.
+- Enforce access on the backend. Check the permission for the operation even when the dashboard hides its button.
+- Enforce customer ownership for list, detail and write operations. Look up an order through the authenticated client's orders. Never trust a submitted `clientId` as proof of ownership.
+- Keep dashboard and storefront access separate. Check the domain setup for each frontend. Sanctum SPA cookie authentication requires the frontend and API to share a parent domain.
+
+## 6. Database and commerce integrity
+
+- Use foreign keys and unique constraints for database invariants. Index frequent lookups and joins.
+- Use booleans for two-state flags and integer-backed PHP enums with `TINYINT` for small numeric status sets. Document the meaning of each public enum value.
+- Calculate totals on the server using exact monetary values. Preserve the purchased variant, unit price and quantity on each order line.
+- Wrap related writes in a transaction. For shared stock, lock the affected variant rows or use a conditional atomic update. Check availability inside the protected operation.
+- Make checkout retries idempotent. Enforce uniqueness in the database, return the original result for a matching retry and reject a reused key with different input.
+- Keep external payment calls outside database transactions. Verify provider callbacks, match the order, amount and currency, and process each confirmed payment only once.
+
+## 7. Pull request checklist
+
+Apply the checks relevant to the change.
+
+- [ ] Each route uses an allowed resource method or a dedicated `__invoke()` controller.
+- [ ] Controllers delegate business logic. Form Requests validate input and Resources shape output.
+- [ ] Public keys use `camelCase`, database fields use `snake_case` and messages are localized.
+- [ ] Feature tests cover success, invalid input and relevant authentication, permission and ownership failures.
+- [ ] List tests cover supported filters, search, sorting and pagination. Check query counts for N+1 regressions.
+- [ ] Critical writes have rollback and retry tests. When both sites request the last unit, only one purchase can succeed.
+- [ ] Replaying a payment callback leaves the order, payment and stock unchanged after the first successful processing.
+
+## Framework references
+
+[Laravel 12 controllers](https://laravel.com/docs/12.x/controllers) · [API Resources](https://laravel.com/docs/12.x/eloquent-resources) · [Sanctum](https://laravel.com/docs/12.x/sanctum) · [Spatie Permission](https://spatie.be/docs/laravel-permission) · [Spatie Query Builder](https://spatie.be/docs/laravel-query-builder)
