@@ -2,6 +2,8 @@
 
 [Requirements](../PRD.md) · [Authentication](ADMIN_AUTH.md) · [Roles and permissions](ROLES_PERMISSIONS.md)
 
+**Current implementation** — The database schema and user model are ready. The endpoints in this document are the approved contract for the next implementation stage.
+
 ## Dashboard behavior
 
 Authorized staff can list, view, create and edit dashboard users, assign one of the two seeded roles and change account status. Retain disabled users and their historical relationships. Do not offer hard delete, soft delete or a `DELETE /users/{user}` route.

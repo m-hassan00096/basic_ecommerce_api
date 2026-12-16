@@ -2,6 +2,8 @@
 
 [Requirements](../PRD.md) · [Authentication](ADMIN_AUTH.md) · [User management](USER_MANAGEMENT.md)
 
+**Current implementation** — The role seeder, both alias columns and a unique single-role constraint are present. The permission mapping and role selector endpoint remain pending.
+
 ## Approved decisions
 
 Use Spatie Laravel Permission for dashboard staff. Seed exactly two roles, `admin` and `employee`. Assign one role per user. The seeder owns the permission catalog and the mapping between roles and permissions. The dashboard assigns existing roles to users. It has no role editor, permission editor or grant management API in this phase.
@@ -59,9 +61,9 @@ Keep the package's normal tables and relationships. For the staff model, enforce
 
 The candidate permission names describe checks to discuss. They do not assign capabilities to either role. In particular, permission to edit a name must never allow changing a role through the same request.
 
-## Acceptance tests to write
+## Acceptance coverage
 
-- [ ] Repeated seeding preserves users and assignments and creates exactly the two expected roles on a fresh database.
+- [x] Repeated seeding preserves users and assignments and creates exactly the two expected roles on a fresh database.
 - [ ] Changing only `alias_name` changes displayed text without changing any permission decision.
 - [ ] Both role and permission resources expose `name` and `aliasName`. The selector supplies IDs without hardcoding.
 - [ ] A role replacement leaves one active assignment. Invalid roles, wrong-guard roles and direct grants are rejected.

@@ -17,7 +17,7 @@ composer require laravel/boost --dev
 php artisan boost:install
 ```
 
-- Before implementing a change, use Boost’s **Application Info** to confirm the installed framework and package versions.
+- Before implementing a change, confirm the installed framework and package versions. Use Boost’s **Application Info** when available. Boost 2.11.1 uses `php artisan about` and `composer show --direct` for this check in our workflow.
 - Follow Boost’s generated guidelines and use **Search Docs** to check that the APIs you plan to use are available in those versions.
 - Review the code against these project standards and run the relevant tests on Laravel 12.
 

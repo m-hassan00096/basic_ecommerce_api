@@ -1,0 +1,47 @@
+# Basic E-commerce API
+
+Laravel 12 REST API for one React dashboard and two Next.js storefronts sharing a product catalog. This repository contains the backend only.
+
+## What runs today
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/health` | JSON liveness check |
+| GET | `/sanctum/csrf-cookie` | Initialize a first-party session |
+| POST | `/api/admin/auth/login` | Sign in with staff email and password |
+| GET | `/api/admin/auth/me` | Read the active user's profile, role and permissions |
+| POST | `/api/admin/auth/logout` | Invalidate the current session and return 204 |
+
+The staff schema and role seeder are ready. The seeder creates `admin` and `employee` without adding accounts or granting permissions. Staff provisioning, password changes, email OTP recovery and user management routes are still pending. There are no default credentials or public staff registration.
+
+## Local setup
+
+Use PHP 8.2 or newer within the locked dependencies' supported versions, Composer 2 and a dedicated MySQL database. Enable PDO MySQL, mbstring, fileinfo, XML and the extensions reported by Composer. The default tests also need PDO SQLite.
+
+1. Install the locked dependencies with `composer install`.
+2. Copy `.env.example` to `.env` if needed. Set `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` for a new development database.
+3. Run `php artisan key:generate` once for the new local environment.
+4. Run `php artisan migrate --seed`. Repeated role seeding preserves existing role IDs, staff assignments and grants.
+5. Run `php artisan serve` and open [the API health check](http://localhost:8000/api/health).
+
+The local defaults allow browser origins `http://localhost:5173` and `http://localhost:3000`. Keep the API and browser on the same hostname in development. Configure `CORS_ALLOWED_ORIGINS` with explicit origins including the scheme. Configure `SANCTUM_STATEFUL_DOMAINS` with hostnames and ports. Confirm deployment domains and the shared cookie domain before using the dashboard across subdomains.
+
+### Dashboard sessions
+
+Use a first-party browser session. With Axios, configure `withCredentials: true`, `withXSRFToken: true` and `Accept: application/json`. Request the CSRF cookie, sign in with `email` and `password`, then request `/api/admin/auth/me`. Send the current CSRF token on write requests. The dashboard uses the session cookie and receives no bearer token.
+
+A staff account must be active and have one role. Login attempts are limited to 5 per minute for a normalized email and IP pair, and 30 per minute per IP. Invalid credentials, inactive accounts and missing roles produce the same validation failure. Use `role.name` for logic, `role.aliasName` for display and `permissions` for UI checks.
+
+## Verification
+
+- `composer test` runs the suite with in-memory SQLite by default. Use a dedicated disposable database for any MySQL override. Tests recreate tables.
+- `php artisan route:list --path=api` lists the implemented application endpoints.
+- `composer check-platform-reqs` verifies the actual PHP runtime against installed packages.
+- `vendor/bin/pint --dirty` formats changed PHP files.
+- `php artisan boost:install --guidelines --mcp` generates local agent guidelines and MCP settings. Laravel Boost is a development dependency. Keep generated editor files local.
+
+## Project documentation
+
+[Backend standards](STANDARDS.md) · [Requirements](docs/PRD.md) · [Handoff and test results](docs/HANDOFF.md) · [Authentication](docs/modules/ADMIN_AUTH.md) · [Users](docs/modules/USER_MANAGEMENT.md) · [Roles and permissions](docs/modules/ROLES_PERMISSIONS.md)
+
+The application skeleton comes from [Laravel](https://github.com/laravel/laravel/tree/v12.12.2). See the [Laravel notice](docs/LARAVEL_NOTICE.md).
