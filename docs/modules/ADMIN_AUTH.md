@@ -2,7 +2,7 @@
 
 [Requirements](../PRD.md) · [User management](USER_MANAGEMENT.md) · [Roles and permissions](ROLES_PERMISSIONS.md)
 
-**Status** — Approved contract. Implementation and feature tests live on `feature/admin-auth` until integration.
+**Implemented** — Login, read-only profile and logout. See [local session setup](../../README.md#dashboard-sessions). Password changes and OTP recovery remain planned.
 
 ## Account rules
 
@@ -58,12 +58,12 @@ Delete the current record on successful use or invalidation. A missing record is
 ## Acceptance coverage
 
 - [ ] A client cannot sign into the dashboard or reset a staff password with client credentials.
-- [ ] Disabled users lose access on the next protected request.
+- [x] Disabled users lose access on the next protected request.
 - [ ] Revoking existing sessions when disabling a user prevents reactivation from restoring old access.
-- [ ] Login rotates the session and returns the authenticated user. Invalid credentials and inactive accounts receive the same generic error. Repeated attempts are throttled.
-- [ ] Logout ends the current session and returns an empty 204 response.
+- [x] Login rotates the session and returns the authenticated user. Invalid credentials and inactive accounts receive the same generic error. Repeated attempts are throttled.
+- [x] Logout ends the current session and returns an empty 204 response.
 - [ ] A password change verifies the current password and revokes other sessions.
-- [ ] `GET /me` returns the authenticated user, role and effective permissions. Requests to write to `/me` return `405` and leave the user unchanged.
+- [x] `GET /me` returns the authenticated user, role and effective permissions. Requests to write to `/me` return `405` and leave the user unchanged.
 - [ ] Unknown, disabled and active emails receive the same acknowledgment. Only an active account receives an email.
 - [ ] Test six digits including leading zeroes, expiry at 5 minutes, a blocked resend after 59 seconds, an allowed resend after 60 seconds and invalidation on the fifth wrong attempt. Cover throttling, mail failure and invalid confirmation.
 - [ ] Two concurrent submissions of one correct OTP yield exactly one password change. The old password and existing sessions no longer work.

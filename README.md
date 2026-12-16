@@ -8,8 +8,11 @@ Laravel 12 REST API for one React dashboard and two Next.js storefronts sharing 
 | --- | --- | --- |
 | GET | `/api/health` | JSON liveness check |
 | GET | `/sanctum/csrf-cookie` | Initialize a first-party session |
+| POST | `/api/admin/auth/login` | Sign in with staff email and password |
+| GET | `/api/admin/auth/me` | Read the active user's profile, role and permissions |
+| POST | `/api/admin/auth/logout` | Invalidate the current session and return 204 |
 
-The foundation includes the staff schema and seeded roles. The seeder creates `admin` and `employee` without accounts or grants. Dashboard authentication is isolated on `feature/admin-auth` until its pull request is merged.
+The staff schema and role seeder are ready. The seeder creates `admin` and `employee` without adding accounts or granting permissions. Staff provisioning, password changes, email OTP recovery and user management routes are still pending. There are no default credentials or public staff registration.
 
 ## Local setup
 
@@ -22,6 +25,12 @@ Use PHP 8.2 or newer within the locked dependencies' supported versions, Compose
 5. Run `php artisan serve` and open [the API health check](http://localhost:8000/api/health).
 
 The local defaults allow browser origins `http://localhost:5173` and `http://localhost:3000`. Keep the API and browser on the same hostname in development. Configure `CORS_ALLOWED_ORIGINS` with explicit origins including the scheme. Configure `SANCTUM_STATEFUL_DOMAINS` with hostnames and ports. Confirm deployment domains and the shared cookie domain before using the dashboard across subdomains.
+
+### Dashboard sessions
+
+Use a first-party browser session. With Axios, configure `withCredentials: true`, `withXSRFToken: true` and `Accept: application/json`. Request the CSRF cookie, sign in with `email` and `password`, then request `/api/admin/auth/me`. Send the current CSRF token on write requests. The dashboard uses the session cookie and receives no bearer token.
+
+A staff account must be active and have one role. Login attempts are limited to 5 per minute for a normalized email and IP pair, and 30 per minute per IP. Invalid credentials, inactive accounts and missing roles produce the same validation failure. Use `role.name` for logic, `role.aliasName` for display and `permissions` for UI checks.
 
 ## Verification
 
