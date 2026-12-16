@@ -1,0 +1,106 @@
+# User management
+
+[Requirements](../PRD.md) · [Authentication](ADMIN_AUTH.md) · [Roles and permissions](ROLES_PERMISSIONS.md)
+
+## Dashboard behavior
+
+Authorized staff can list, view, create and edit dashboard users, assign one of the two seeded roles and change account status. Retain disabled users and their historical relationships. Do not offer hard delete, soft delete or a `DELETE /users/{user}` route.
+
+The list has exactly four visible data columns in this order.
+
+| Column | Data from the API | Control |
+| --- | --- | --- |
+| Name | `name` | Shared search box |
+| Email | `email` | Same search box |
+| Status | `status` rendered as a localized label | Exact status filter |
+| Role | `role.aliasName` | Role selector using the selected ID |
+
+Use `id` for row actions. Keep the avatar on the form and detail view. A password is write-only. Do not add a phone number or a last-login column. Clear the current page when filters change and show an empty result if no users match.
+
+## Field rules and proposed storage
+
+The six business fields are name, email, password, role, status and avatar. Column lengths, status values and avatar optionality below are design proposals.
+
+| Field | API input | MySQL storage | Validation and behavior |
+| --- | --- | --- | --- |
+| Name | `name` | `users.name VARCHAR(150)` | Required on creation, trim whitespace, reject blank input |
+| Email | `email` | `users.email VARCHAR(255) UNIQUE` | Required, valid and unique among staff. Normalize consistently on write and login. Editing the same record can retain its own email |
+| Password | `password` | `users.password VARCHAR(255)` | Required on creation. Store a Laravel password hash. Use the dedicated change and recovery flows after creation |
+| Role | `roleId` | Spatie `model_has_roles` | Require exactly one existing dashboard role ID. Return a singular `role` object. Do not duplicate the role on `users` |
+| Status | `status` | `users.status TINYINT UNSIGNED` | Proposed `UserStatus` integer enum. `0` means inactive, `1` means active. Require an explicit value on creation |
+| Avatar | `avatar` | `users.avatar VARCHAR(255) NULL` | Optional upload proposed. Store a generated path and expose the URL as `avatarUrl` or `null` on detail |
+
+Use `id` as the primary key and keep `created_at` and `updated_at` as technical timestamps. Keep customer identities in `clients`. Disabled accounts retain their email uniqueness. No `deleted_at` or duplicate activation flag.
+
+**Password** — At least 8 characters with lowercase, uppercase and a digit. Symbols are optional. Apply the same rule in all password-setting flows. See [Authentication](ADMIN_AUTH.md).
+
+**Avatar** — Accept only PNG, JPG, JPEG and WebP up to and including 5 MB. Use Laravel file validation with `image`, `mimes:png,jpg,jpeg,webp`, `extensions:png,jpg,jpeg,webp` and `max:5120` in KiB. Validate file content and extension. Reject invalid images, GIF and SVG. Apply the same constraints to profile and admin uploads.
+
+On update, an omitted avatar keeps the current image. Generate a fresh storage name for replacements. If the database write fails, clean up the new file. Remove the old file only after a successful commit.
+
+## Proposed API contract
+
+All paths use the `/api/admin` prefix. Require authenticated active staff and the matching server-side capability. Permission assignments are still open.
+
+| Method | Path | Request | Successful response |
+| --- | --- | --- | --- |
+| GET | `/users` | Filters and pagination below | 200, paginated list |
+| GET | `/users/{user}` | User ID | 200, detail including `avatarUrl` |
+| POST | `/users` | `name`, `email`, `password`, `roleId`, `status` and optional `avatar` | 201, created user |
+| PATCH | `/users/{user}` | Changed fields from `name`, `email`, `roleId` and `avatar` | 200, updated user |
+| PATCH | `/users/{user}/status` | Explicit target `status` | 200, resulting status |
+| GET | `/roles` | Read-only selector | 200, the two role options |
+
+Use `UserController@index`, `show`, `store` and `update`. Use an invokable `UpdateUserStatusController` for status changes. The status endpoint sets the requested state. Repeating a request must never reverse it. Reject changing status through the general update endpoint. For file uploads, use multipart form data and POST with `_method=PATCH` for an update when needed.
+
+### List query
+
+Use **Spatie Query Builder**. Support individual filters and combinations. The role ID, status encoding and page size here illustrate the proposed API.
+
+```http
+GET /api/admin/users?filter[status]=0&filter[role]=2&filter[search]=alex&page=1&perPage=20
+```
+
+- `filter[status]` is an exact enum filter. Preserve the value `0` when checking whether a filter was supplied.
+- `filter[role]` matches the selected role ID through the Spatie relationship. Resolve the ID from the selector and avoid hardcoded IDs or aliases.
+- `filter[search]` is a trimmed partial match against the name **or** email. Group both fields in one callback so they cannot bypass other filters or access restrictions.
+- Combine conditions as `authorized scope AND status AND role AND (name matches OR email matches)`. Omit absent conditions. Use parameters for search values.
+- Paginate in MySQL. Eager-load roles. Use a stable default order by descending user ID. If sorting is enabled, allowlist fields and use ID as a tie-breaker. Validate pagination inputs and cap page size.
+
+Example list item inside the shared `ApiResponse` collection. The ID and alias are illustrative.
+
+```json
+{
+  "id": 41,
+  "name": "Alex Hassan",
+  "email": "alex@example.com",
+  "status": 0,
+  "role": {
+    "id": 2,
+    "name": "employee",
+    "aliasName": "Employee"
+  }
+}
+```
+
+## Write safeguards
+
+- Validate the requested role against the staff guard and authorize assignment separately from editing ordinary fields. Never accept direct permission grants.
+- Create the account and assign its role in one transaction. On role change replace the assignment atomically. Revoke outstanding recovery codes when changing email.
+- Prevent self-deactivation and self-promotion. Reject an attempt to disable or demote the last active `admin`. Serialize competing changes to the active admin set and check the invariant inside the transaction.
+- Revoke access when disabling a user. Re-enabling restores login eligibility only. Retain historical references.
+
+## Acceptance tests to write
+
+- [ ] The list presents only the four requested columns. A changed role alias appears without changing authorization.
+- [ ] Search matches either field. When filtering inactive employees, an active admin matching only by email stays excluded. Test status `0`, role-only queries, combined filters, blank search, pagination and no results.
+- [ ] Reject malformed input and duplicate staff emails. A client with the same email does not block creation.
+- [ ] Accept an eight-character password containing all three classes and no symbol. Reject seven characters or any missing required class.
+- [ ] Accept each supported image format at the size boundary. Reject an oversized image, an invalid image and unsupported extensions. Verify replacement rollback.
+- [ ] Reject an invalid role, unauthorized role change, self-deactivation and the loss of the last active admin, including concurrent requests.
+- [ ] No deletion route exists. Repeating the same status change leaves the requested status intact.
+- [ ] A failed role assignment rolls back user creation. Query count stays bounded as the page grows.
+
+## Implementation references
+
+[Laravel 12 file validation](https://laravel.com/docs/12.x/validation#validating-files) · [Spatie Query Builder filters](https://spatie.be/docs/laravel-query-builder/v6/features/filtering)
