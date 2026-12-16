@@ -2,7 +2,7 @@
 
 [Requirements](../PRD.md) · [User management](USER_MANAGEMENT.md) · [Roles and permissions](ROLES_PERMISSIONS.md)
 
-**Implemented on `feature/admin-auth`** — All six endpoints below. See [session setup](../../README.md#dashboard-sessions) and [SMTP configuration](../../README.md#password-changes-and-recovery). Production mail delivery and React integration remain open.
+**Integrated into `development` through [PR #1](https://github.com/m-hassan00096/basic_ecommerce_api/pull/1)** — All six endpoints below. See [session setup](../../README.md#dashboard-sessions) and [SMTP configuration](../../README.md#password-changes-and-recovery). Production mail delivery and React integration remain open.
 
 ## Account rules
 
@@ -84,7 +84,7 @@ The request schedules lookup, issuance and SMTP through Laravel's `defer` helper
 - [x] Two concurrent submissions of one correct OTP yield exactly one password change. The old password and existing sessions no longer work.
 - [x] Change and reset accept eight mixed-case alphanumeric characters. Both reject a short password or a missing character class.
 - [x] A write failure rolls back the password change, session and token revocation, and code consumption together.
-- [ ] Reuse the same password boundary cases when implementing user creation.
+- [x] Reuse the same password boundary cases for user creation.
 
 ## Implementation references
 

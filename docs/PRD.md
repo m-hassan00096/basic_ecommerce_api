@@ -2,7 +2,7 @@
 
 **Phase 1 — Dashboard access and staff management**
 
-**State** — Phase 1 requirements and endpoint contracts are approved. Role grants remain deferred. The Laravel foundation, staff schema, seeded roles and six dashboard authentication endpoints are implemented on `feature/admin-auth`. See the [handoff](HANDOFF.md) for outstanding work.
+**State** — Phase 1 requirements and endpoint contracts are approved. Role grants remain deferred. The foundation and dashboard authentication are integrated into `development`. The six staff management endpoints are implemented on `0001-feature/user-management` for review. See the [handoff](HANDOFF.md) for outstanding work.
 
 One business sells the same catalog through two Next.js storefronts. A single React dashboard manages the business through a Laravel 12 monolith backed by MySQL. Dashboard staff use `users`. Storefront customers use `clients`.
 
@@ -49,7 +49,7 @@ One business sells the same catalog through two Next.js storefronts. A single Re
 - [x] Verify login, read-only profile and logout with first-party sessions.
 - [x] Verify password changes, email OTP recovery and session revocation on password changes or deactivation.
 - [ ] Confirm the production SMTP provider and test delivery through the deployed environment.
-- [ ] Add the user management APIs and the read-only role selector.
+- [x] Add the user management APIs and the read-only role selector.
 - [ ] Confirm the permission matrix before enabling staff management for real users.
 - [ ] Verify end-to-end behavior with the React dashboard.
 
