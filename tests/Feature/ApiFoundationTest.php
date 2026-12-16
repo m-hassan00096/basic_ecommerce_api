@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Helpers\ApiResponse;
-use App\Http\Resources\Admin\Auth\AccessLabelResource;
+use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Route;
 use RuntimeException;
@@ -37,21 +37,21 @@ final class ApiFoundationTest extends TestCase
 
     public function test_paginated_resources_keep_public_fields_links_and_camel_case_metadata(): void
     {
-        Route::get('/api/test/roles', function () {
-            $role = (object) ['id' => 9, 'name' => 'employee', 'alias_name' => 'Employee'];
-            $page = new LengthAwarePaginator([$role], 3, 1, 2, ['path' => '/api/test/roles']);
+        Route::get('/api/test/products', function () {
+            $product = ['id' => 9, 'productName' => 'Linen'];
+            $page = new LengthAwarePaginator([$product], 3, 1, 2, ['path' => '/api/test/products']);
 
-            return ApiResponse::success(AccessLabelResource::collection($page));
+            return ApiResponse::success(JsonResource::collection($page));
         });
 
-        $this->getJson('/api/test/roles')->assertOk()
-            ->assertJsonPath('data.0.aliasName', 'Employee')
+        $this->getJson('/api/test/products')->assertOk()
+            ->assertJsonPath('data.0.productName', 'Linen')
             ->assertJsonMissingPath('data.data')
             ->assertJsonMissingPath('meta.current_page')
             ->assertJsonPath('meta.currentPage', 2)
             ->assertJsonPath('meta.perPage', 1)
             ->assertJsonPath('meta.total', 3)
-            ->assertJsonPath('links.prev', '/api/test/roles?page=1')
-            ->assertJsonPath('links.next', '/api/test/roles?page=3');
+            ->assertJsonPath('links.prev', '/api/test/products?page=1')
+            ->assertJsonPath('links.next', '/api/test/products?page=3');
     }
 }

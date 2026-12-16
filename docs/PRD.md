@@ -2,7 +2,7 @@
 
 **Phase 1 — Dashboard access and staff management**
 
-**State** — Phase 1 requirements and endpoint contracts are approved. Role grants remain deferred. The Laravel foundation, staff schema, seeded roles, login, read-only profile and logout are implemented. See the [handoff](HANDOFF.md) for outstanding work.
+**State** — Phase 1 requirements and endpoint contracts are approved. Role grants remain deferred. The Laravel foundation, staff schema and seeded roles are integrated. Dashboard authentication is being developed on `feature/admin-auth`. See the [handoff](HANDOFF.md) for outstanding work.
 
 One business sells the same catalog through two Next.js storefronts. A single React dashboard manages the business through a Laravel 12 monolith backed by MySQL. Dashboard staff use `users`. Storefront customers use `clients`.
 
@@ -46,7 +46,7 @@ One business sells the same catalog through two Next.js storefronts. A single Re
 - [x] Approve the read-only profile, PUT user update, separate status change, account safeguards and recovery settings.
 - [x] Initialize Laravel 12, Boost, Sanctum, Spatie Permission and Spatie Query Builder.
 - [x] Add the staff, session and role schema, including both display aliases and the one-role constraint.
-- [x] Verify login, read-only profile and logout with first-party sessions.
+- [ ] Verify login, read-only profile and logout with first-party sessions.
 - [ ] Add password changes, email OTP recovery and revocation of existing sessions on account changes.
 - [ ] Add the user management APIs and the read-only role selector.
 - [ ] Confirm the permission matrix before enabling staff management for real users.

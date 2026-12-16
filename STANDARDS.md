@@ -189,6 +189,19 @@ Apply the checks relevant to the change.
 - [ ] Critical writes have rollback and retry tests. When both sites request the last unit, only one purchase can succeed.
 - [ ] Replaying a payment callback leaves the order, payment and stock unchanged after the first successful processing.
 
+## 8. Git branching strategy
+
+| Branch | Purpose |
+| --- | --- |
+| `main` | Production releases |
+| `development` | Integration of reviewed features |
+| `feature/<module>` | One module or coherent feature, such as `feature/admin-auth` or `feature/user-management` |
+
+1. Start each feature from the latest `development`. Use lowercase names with hyphens. Keep framework setup separate from module changes.
+2. Commit the feature code, migrations, tests and related documentation together on its branch. Update the PRD and handoff to distinguish planned work from verified behavior.
+3. Run focused checks and the full suite. Test database changes on a disposable MySQL database. Review the diff and open a pull request targeting `development` with test results and setup notes.
+4. Merge after review and successful checks. Release from `development` to `main` through a separate pull request. Preserve shared history and avoid force pushes.
+
 ## Framework references
 
 [Laravel 12 controllers](https://laravel.com/docs/12.x/controllers) · [API Resources](https://laravel.com/docs/12.x/eloquent-resources) · [Sanctum](https://laravel.com/docs/12.x/sanctum) · [Spatie Permission](https://spatie.be/docs/laravel-permission) · [Spatie Query Builder](https://spatie.be/docs/laravel-query-builder)
