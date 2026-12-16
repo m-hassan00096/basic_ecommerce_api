@@ -6,6 +6,21 @@ One React dashboard manages a shared product catalog for two Next.js storefronts
 
 These standards apply to new endpoints and changes to existing endpoints. Code snippets illustrate conventions. They do not define which features or permissions a module must offer.
 
+## Laravel 12 and Laravel Boost
+
+Build the API with **Laravel 12.x**. Follow Laravel 12 conventions for application structure, routing, validation, Eloquent and testing. Prefer built-in framework features when they meet the requirements.
+
+Use [Laravel Boost](https://laravel.com/docs/12.x/boost) as a development dependency for AI-assisted work. During initial project setup, run the following commands from the Laravel project root.
+
+```bash
+composer require laravel/boost --dev
+php artisan boost:install
+```
+
+- Before implementing a change, use Boost’s **Application Info** to confirm the installed framework and package versions.
+- Follow Boost’s generated guidelines and use **Search Docs** to check that the APIs you plan to use are available in those versions.
+- Review the code against these project standards and run the relevant tests on Laravel 12.
+
 ## 1. Tiny Controllers
 
 **Keep controllers tiny.** Each endpoint receives input, delegates the operation and returns the HTTP response. Apply the same rule to resource controllers and invokable controllers.
@@ -165,6 +180,7 @@ GET /products?filter[search]=linen&filter[categoryId]=8&sort=-createdAt&page=2&p
 
 Apply the checks relevant to the change.
 
+- [ ] The change follows Laravel 12 conventions and uses APIs supported by the installed package versions.
 - [ ] Each route uses an allowed resource method or a dedicated `__invoke()` controller.
 - [ ] Controllers delegate business logic. Form Requests validate input and Resources shape output.
 - [ ] Public keys use `camelCase`, database fields use `snake_case` and messages are localized.
