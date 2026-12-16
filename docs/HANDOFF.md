@@ -47,6 +47,6 @@ Boost MCP returned version-specific documentation and the staff schema. This Boo
 ## Next work
 
 1. Review the auth pull request before merging into `development`. Configure the selected SMTP provider and test response timing in the deployed environment before enabling live recovery.
-2. Start `feature/user-management` from the updated `development` after integration. Implement the staff management endpoints, including transactional single-role assignment, search, pagination, validated avatar uploads and the role selector. Exercise last-admin changes concurrently on MySQL.
+2. Start `0001-feature/user-management` from the updated `development` after integration. Implement the staff management endpoints, including transactional single-role assignment, search, pagination, validated avatar uploads and the role selector. Exercise last-admin changes concurrently on MySQL.
 3. Preserve the deferred permission decision. Confirm actual grants before enabling management actions. The current seeder intentionally leaves grants untouched.
 4. Confirm the dashboard and API domains and verify real React integration. Production deployment and live email delivery have not been performed.

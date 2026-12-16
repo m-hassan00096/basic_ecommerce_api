@@ -195,7 +195,11 @@ Apply the checks relevant to the change.
 | --- | --- |
 | `main` | Production releases |
 | `development` | Integration of reviewed features |
-| `feature/<module>` | One module or coherent feature, such as `feature/admin-auth` or `feature/user-management` |
+| `NNNN-<type>/<topic>` | Numbered work branch, starting with `0001-feature/user-management` |
+
+Before creating any new work branch, check the remote branches and pull request history, including closed pull requests. Take the next unused number above the highest prefix across **all** branch types. Use four digits with leading zeroes. For example, after `0001-feature/user-management`, the next branch starts with `0002-`. Never recycle a number from a merged or deleted branch. Record the branch name in the handoff so its number survives cleanup.
+
+Keep `main` and `development` as the permanent branch names. Existing branches such as `feature/admin-auth` and the pre-split backup retain their original names.
 
 1. Start each feature from the latest `development`. Use lowercase names with hyphens. Keep framework setup separate from module changes.
 2. Commit the feature code, migrations, tests and related documentation together on its branch. Update the PRD and handoff to distinguish planned work from verified behavior.
