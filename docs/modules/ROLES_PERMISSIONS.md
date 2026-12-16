@@ -21,14 +21,14 @@ Use Spatie Laravel Permission for dashboard staff. Seed exactly two roles, `admi
 - Protect each operation on the server using permission names. A hidden button cannot enforce access. Keep the acting user's permissions separate from the edited user's role.
 - Example aliases are editable in seed data. Final UI wording and language remain open.
 
-## Proposed schema and relationships
+## Schema and relationships
 
 Use a single staff guard. Use the same configured guard for staff roles and permissions. Keep the package's unique key on `(name, guard_name)` for each table.
 
 | Table | Key fields | Rule |
 | --- | --- | --- |
 | `users` | `id` | One staff identity, independent from `clients` |
-| `roles` | `id`, `name`, `alias_name`, `guard_name` | Two seeded records. Propose `VARCHAR(150)` for the required alias |
+| `roles` | `id`, `name`, `alias_name`, `guard_name` | Two seeded records. Use `VARCHAR(150)` for the required alias |
 | `permissions` | `id`, `name`, `alias_name`, `guard_name` | One stable key per capability, with a required display label |
 | `model_has_roles` | `model_type`, `model_id`, `role_id` | Map the staff model and ID to exactly one role |
 | `role_has_permissions` | `role_id`, `permission_id` | The seeder controls this many-to-many mapping |
@@ -43,16 +43,17 @@ Keep the package's normal tables and relationships. For the staff model, enforce
 3. Sync the explicitly approved permission set for each role. An undecided mapping must never be interpreted as an instruction to clear existing grants. Preserve user-to-role assignments.
 4. Refresh the permission cache after a successful seed. Run the seeder again in tests and assert stable counts, IDs, aliases and grants.
 
-## Proposed access contract
+## Access checks and deferred grants
 
 | Operation | Proposed check | Decision |
 | --- | --- | --- |
-| Own profile and password | Authenticated active user and self scope | Independent of managing other users |
+| View own profile | Authenticated active user, `GET /api/admin/auth/me` | Read-only. No self-service profile editor |
+| Change own password | Authenticated active user, `PUT /api/admin/auth/password` | Verify the current password |
 | List and inspect staff | `view_users` | Grant mapping pending |
 | Create a user with an initial role | `create_users` plus authorization for the requested role | Grant mapping pending |
-| Edit name, email or avatar | `update_users` | Grant mapping pending |
+| Edit name, email or avatar via `PUT /api/admin/users/{user}` | `update_users` | Grant mapping pending |
 | Replace a role | `assign_user_roles` plus authorization for the target role | Grant mapping pending |
-| Change status | `change_user_status` | Grant mapping pending |
+| Change status via `PATCH /api/admin/users/{user}/status` | `change_user_status` | Grant mapping pending |
 | Read the two role options | Authorized use of list filters or a user form | Read-only lookup |
 | Edit roles, permissions or grants | No endpoint | Deferred |
 

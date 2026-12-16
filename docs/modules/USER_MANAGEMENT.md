@@ -17,9 +17,9 @@ The list has exactly four visible data columns in this order.
 
 Use `id` for row actions. Keep the avatar on the form and detail view. A password is write-only. Do not add a phone number or a last-login column. Clear the current page when filters change and show an empty result if no users match.
 
-## Field rules and proposed storage
+## Field rules and storage
 
-The six business fields are name, email, password, role, status and avatar. Column lengths, status values and avatar optionality below are design proposals.
+The six business fields are name, email, password, role, status and avatar. Only the avatar is optional on creation.
 
 | Field | API input | MySQL storage | Validation and behavior |
 | --- | --- | --- | --- |
@@ -27,18 +27,18 @@ The six business fields are name, email, password, role, status and avatar. Colu
 | Email | `email` | `users.email VARCHAR(255) UNIQUE` | Required, valid and unique among staff. Normalize consistently on write and login. Editing the same record can retain its own email |
 | Password | `password` | `users.password VARCHAR(255)` | Required on creation. Store a Laravel password hash. Use the dedicated change and recovery flows after creation |
 | Role | `roleId` | Spatie `model_has_roles` | Require exactly one existing dashboard role ID. Return a singular `role` object. Do not duplicate the role on `users` |
-| Status | `status` | `users.status TINYINT UNSIGNED` | Proposed `UserStatus` integer enum. `0` means inactive, `1` means active. Require an explicit value on creation |
-| Avatar | `avatar` | `users.avatar VARCHAR(255) NULL` | Optional upload proposed. Store a generated path and expose the URL as `avatarUrl` or `null` on detail |
+| Status | `status` | `users.status TINYINT UNSIGNED` | Use the `UserStatus` integer enum. `0` means inactive, `1` means active. Require an explicit value on creation |
+| Avatar | `avatar` | `users.avatar VARCHAR(255) NULL` | Optional upload. Store a generated path and expose the URL as `avatarUrl` or `null` on detail |
 
 Use `id` as the primary key and keep `created_at` and `updated_at` as technical timestamps. Keep customer identities in `clients`. Disabled accounts retain their email uniqueness. No `deleted_at` or duplicate activation flag.
 
 **Password** — At least 8 characters with lowercase, uppercase and a digit. Symbols are optional. Apply the same rule in all password-setting flows. See [Authentication](ADMIN_AUTH.md).
 
-**Avatar** — Accept only PNG, JPG, JPEG and WebP up to and including 5 MB. Use Laravel file validation with `image`, `mimes:png,jpg,jpeg,webp`, `extensions:png,jpg,jpeg,webp` and `max:5120` in KiB. Validate file content and extension. Reject invalid images, GIF and SVG. Apply the same constraints to profile and admin uploads.
+**Avatar** — Accept only PNG, JPG, JPEG and WebP up to and including 5 MB. Use Laravel file validation with `image`, `mimes:png,jpg,jpeg,webp`, `extensions:png,jpg,jpeg,webp` and `max:5120` in KiB. Validate file content and extension. Reject invalid images, GIF and SVG. Use the same rules for creation and replacement through user management.
 
 On update, an omitted avatar keeps the current image. Generate a fresh storage name for replacements. If the database write fails, clean up the new file. Remove the old file only after a successful commit.
 
-## Proposed API contract
+## Approved API contract
 
 All paths use the `/api/admin` prefix. Require authenticated active staff and the matching server-side capability. Permission assignments are still open.
 
@@ -47,15 +47,25 @@ All paths use the `/api/admin` prefix. Require authenticated active staff and th
 | GET | `/users` | Filters and pagination below | 200, paginated list |
 | GET | `/users/{user}` | User ID | 200, detail including `avatarUrl` |
 | POST | `/users` | `name`, `email`, `password`, `roleId`, `status` and optional `avatar` | 201, created user |
-| PATCH | `/users/{user}` | Changed fields from `name`, `email`, `roleId` and `avatar` | 200, updated user |
+| PUT | `/users/{user}` | User form fields `name`, `email`, `roleId` and optional `avatar` | 200, updated user |
 | PATCH | `/users/{user}/status` | Explicit target `status` | 200, resulting status |
 | GET | `/roles` | Read-only selector | 200, the two role options |
 
-Use `UserController@index`, `show`, `store` and `update`. Use an invokable `UpdateUserStatusController` for status changes. The status endpoint sets the requested state. Repeating a request must never reverse it. Reject changing status through the general update endpoint. For file uploads, use multipart form data and POST with `_method=PATCH` for an update when needed.
+Register the update route explicitly so only PUT reaches `UserController@update`. Within the protected admin group, use the following route definitions with the appropriate permission checks.
+
+```php
+Route::apiResource('users', UserController::class)->only(['index', 'show', 'store']);
+Route::put('users/{user}', [UserController::class, 'update'])->name('users.update');
+Route::patch('users/{user}/status', UpdateUserStatusController::class)->name('users.status');
+```
+
+- Send a normal PUT request for JSON. For an avatar replacement, use a multipart POST to the same user URL with `_method=PUT` when method spoofing is needed. Preserve the existing avatar when it is omitted.
+- Keep password changes and status changes separate from the general update. The invokable status controller sets the explicit target status. Repeating the request leaves that status unchanged.
+- The dashboard profile is read-only. Access to a user record through the management endpoint requires user management authorization, even when the record belongs to the caller.
 
 ### List query
 
-Use **Spatie Query Builder**. Support individual filters and combinations. The role ID, status encoding and page size here illustrate the proposed API.
+Use **Spatie Query Builder**. Support individual filters and combinations. The example requests inactive users with a selected role ID and a matching name or email.
 
 ```http
 GET /api/admin/users?filter[status]=0&filter[role]=2&filter[search]=alex&page=1&perPage=20
@@ -98,7 +108,9 @@ Example list item inside the shared `ApiResponse` collection. The ID and alias a
 - [ ] Accept an eight-character password containing all three classes and no symbol. Reject seven characters or any missing required class.
 - [ ] Accept each supported image format at the size boundary. Reject an oversized image, an invalid image and unsupported extensions. Verify replacement rollback.
 - [ ] Reject an invalid role, unauthorized role change, self-deactivation and the loss of the last active admin, including concurrent requests.
-- [ ] No deletion route exists. Repeating the same status change leaves the requested status intact.
+- [ ] Verify user edits via PUT and multipart `_method=PUT`. Omitting the avatar preserves its current path. A PATCH on the general user URL returns `405`.
+- [ ] The status subresource accepts PATCH. Repeating the same target state is safe. Updating the user cannot bypass status or password controls.
+- [ ] No deletion route exists. A caller with profile access alone cannot edit a user through the management API.
 - [ ] A failed role assignment rolls back user creation. Query count stays bounded as the page grows.
 
 ## Implementation references

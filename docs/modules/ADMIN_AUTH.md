@@ -7,10 +7,10 @@
 - Both `admin` and `employee` sign in with an email address and password. Use the dashboard `users` identity only. A client account with the same email has an independent password and recovery flow.
 - Create staff accounts through the dashboard. Do not expose public staff registration.
 - Require an active user on every protected request. Disabling an account revokes its sessions and outstanding recovery codes. Reactivation requires a new login.
-- Support profile viewing, profile editing, changing a known password and recovering a forgotten password by **email OTP**. The OTP is for recovery only.
+- The staff profile is read-only. Keep `GET /api/admin/auth/me` for the dashboard and omit the edit form and all profile write routes. Changing a known password and recovering a forgotten password by **email OTP** are separate operations.
 - All new passwords must contain at least eight characters, one lowercase letter, one uppercase letter and one digit. Symbols are allowed and optional. Reuse `Password::min(8)->mixedCase()->numbers()` in creation, change and reset requests. At login verify the submitted credential against the stored hash.
 
-## Proposed API contract
+## Approved API contract
 
 Prefix every path below with `/api/admin/auth`. Use Sanctum for authenticated requests. Select its browser session configuration when the dashboard and API domains are known.
 
@@ -19,12 +19,11 @@ Prefix every path below with `/api/admin/auth`. Use Sanctum for authenticated re
 | POST | `/login` | Public, `email` and `password` | 200, establish access and return the current user |
 | POST | `/logout` | Authenticated | 204, end current session |
 | GET | `/me` | Active staff | 200, current user with role and permissions |
-| PATCH | `/me` | Active staff, proposed fields `name` and `avatar` | 200, updated profile |
 | PUT | `/password` | Active staff, `currentPassword`, `password` and `passwordConfirmation` | 204, revoke other sessions |
 | POST | `/forgot-password` | Public, `email` | 200, generic localized acknowledgment |
 | POST | `/reset-password` | Public, `email`, `otp`, `password` and `passwordConfirmation` | 204, require a fresh login |
 
-Use dedicated invokable controllers for operations such as login, logout and password recovery. A profile resource can use `show` and `update`. The profile endpoint must reject role, status and permission changes. Compare the camelCase confirmation field explicitly in the Form Request.
+Use dedicated invokable controllers for operations such as login, logout and password recovery. Register only `GET /me` for profile retrieval. Staff record changes go through the separately authorized [user management endpoint](USER_MANAGEMENT.md#approved-api-contract). Signing in alone never grants edit access. Compare the camelCase confirmation field explicitly in the Form Request.
 
 Return the user fields defined in [User management](USER_MANAGEMENT.md) plus the effective `permissions` array. Each permission includes `name` for UI checks and `aliasName` for display. The server checks permissions independently. Do not embed a fixed permission list in the dashboard.
 
@@ -40,9 +39,9 @@ Use two requests for the full recovery flow. A resend repeats the first request.
 4. Persist failed attempts even when verification fails. Exhaustion invalidates that code and leaves the account itself usable. A successful reset must update the password hash and consume the code atomically. Revoke existing sessions and require login again.
 5. Invalidate pending codes on email change, password change or deactivation. A failed email delivery must invalidate only the failed issuance and allow a throttled retry. Do not introduce a queue for this phase.
 
-**Proposed values, pending confirmation** — 6 numeric digits, 5 minutes of validity, 60 seconds between sends and 5 incorrect submissions per code. Keep rate limits across resends. The email delivery provider is undecided.
+**Approved OTP policy** — Use a 6-digit code that expires after 5 minutes. Require at least 60 seconds between sends. Invalidate the code on the fifth incorrect submission. Keep rate limits across resends. The email delivery provider is undecided.
 
-### Proposed persistence
+### Recovery storage
 
 | `admin_password_reset_otps` field | Purpose |
 | --- | --- |
@@ -59,9 +58,9 @@ Delete the current record on successful use or invalidation. A missing record is
 - [ ] A client cannot sign into the dashboard or reset a staff password with client credentials.
 - [ ] Disabled users lose access on the next request. Re-enabling them never revives an old session.
 - [ ] Logout ends the current session. A password change verifies the current password and revokes other sessions.
-- [ ] Self-service edits cannot change role, permissions or activation status.
+- [ ] `GET /me` returns the authenticated user, role and effective permissions. Requests to write to `/me` return `405` and leave the user unchanged. The dedicated password change endpoint remains available.
 - [ ] Unknown, disabled and active emails receive the same acknowledgment. Only an active account receives an email.
-- [ ] Verify leading zeroes, expiry, resends, exhausted attempts, throttling, mail failure and invalid confirmation.
+- [ ] Test six digits including leading zeroes, expiry at 5 minutes, a blocked resend after 59 seconds, an allowed resend after 60 seconds and invalidation on the fifth wrong attempt. Cover throttling, mail failure and invalid confirmation.
 - [ ] Two concurrent submissions of one correct OTP yield exactly one password change. The old password and existing sessions no longer work.
 - [ ] Apply the same password boundary cases as the user creation tests.
 
