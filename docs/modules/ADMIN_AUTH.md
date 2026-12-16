@@ -2,7 +2,7 @@
 
 [Requirements](../PRD.md) · [User management](USER_MANAGEMENT.md) · [Roles and permissions](ROLES_PERMISSIONS.md)
 
-**Implemented** — Login, read-only profile and logout. See [local session setup](../../README.md#dashboard-sessions). Password changes and OTP recovery remain planned.
+**Implemented on `feature/admin-auth`** — All six endpoints below. See [session setup](../../README.md#dashboard-sessions) and [SMTP configuration](../../README.md#password-changes-and-recovery). Production mail delivery and React integration remain open.
 
 ## Account rules
 
@@ -31,6 +31,19 @@ Return the user fields defined in [User management](USER_MANAGEMENT.md) plus the
 
 Use generic localized failures for invalid credentials and inactive accounts. Return `401` for unauthenticated access, `403` for denied permissions, `422` for invalid input or an invalid recovery code and `429` for throttled requests. Rate-limit login, authenticated password changes, recovery requests and code verification.
 
+## Rate limits and session handling
+
+| Endpoint | Current limits |
+| --- | --- |
+| Login | 5 per email and IP pair per minute, 30 per IP per minute |
+| Change password | 5 per staff ID per minute, 30 per IP per minute |
+| Forgot password | 1 per email per minute, 6 per email per hour, 20 per IP per minute |
+| Reset password | 10 per email per 15 minutes, 30 per IP per minute |
+
+Limits count requests, including successful ones. They use normalized email addresses and apply to unknown addresses too. A new code starts with zero incorrect submissions. The independent reset request limit carries across resends.
+
+A password change rotates the current session. A reset revokes every session belonging to that account. Save staff changes through an Eloquent `User` instance inside the write transaction. The model's update hook invalidates outstanding codes on email change and clears codes, database sessions and personal access tokens on password change or deactivation. Bulk query updates bypass the hook.
+
 ## Email OTP recovery design
 
 Use two requests for the full recovery flow. A resend repeats the first request. Verify and consume the code in the same operation that changes the password.
@@ -55,19 +68,23 @@ Use two requests for the full recovery flow. A resend repeats the first request.
 
 Delete the current record on successful use or invalidation. A missing record is an invalid code. Keep client recovery data separate.
 
+The request schedules lookup, issuance and SMTP through Laravel's `defer` helper. The generic response includes its content length so clients can finish reading it before mail delivery. Check response timing again behind the deployed HTTP server and proxy. The database holds an HMAC of the purpose, user ID, registered email, issue time and code. Failed delivery deletes only the matching digest.
+
 ## Acceptance coverage
 
 - [ ] A client cannot sign into the dashboard or reset a staff password with client credentials.
 - [x] Disabled users lose access on the next protected request.
-- [ ] Revoking existing sessions when disabling a user prevents reactivation from restoring old access.
+- [x] Revoking existing sessions when disabling a user prevents reactivation from restoring old access.
 - [x] Login rotates the session and returns the authenticated user. Invalid credentials and inactive accounts receive the same generic error. Repeated attempts are throttled.
 - [x] Logout ends the current session and returns an empty 204 response.
-- [ ] A password change verifies the current password and revokes other sessions.
+- [x] A password change verifies the current password and revokes other sessions.
 - [x] `GET /me` returns the authenticated user, role and effective permissions. Requests to write to `/me` return `405` and leave the user unchanged.
-- [ ] Unknown, disabled and active emails receive the same acknowledgment. Only an active account receives an email.
-- [ ] Test six digits including leading zeroes, expiry at 5 minutes, a blocked resend after 59 seconds, an allowed resend after 60 seconds and invalidation on the fifth wrong attempt. Cover throttling, mail failure and invalid confirmation.
-- [ ] Two concurrent submissions of one correct OTP yield exactly one password change. The old password and existing sessions no longer work.
-- [ ] Apply the same password boundary cases as the user creation tests.
+- [x] Unknown, disabled and active emails receive the same acknowledgment. Only an active account receives an email.
+- [x] Test six digits including leading zeroes, expiry at 5 minutes, a blocked resend after 59 seconds, an allowed resend after 60 seconds and invalidation on the fifth wrong attempt. Cover throttling, mail failure and invalid confirmation.
+- [x] Two concurrent submissions of one correct OTP yield exactly one password change. The old password and existing sessions no longer work.
+- [x] Change and reset accept eight mixed-case alphanumeric characters. Both reject a short password or a missing character class.
+- [x] A write failure rolls back the password change, session and token revocation, and code consumption together.
+- [ ] Reuse the same password boundary cases when implementing user creation.
 
 ## Implementation references
 

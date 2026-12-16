@@ -4,7 +4,6 @@ namespace App\Http\Middleware;
 
 use App\Actions\Admin\Auth\LogoutAction;
 use App\Enums\HttpStatusCodeEnum;
-use App\Enums\UserStatus;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
@@ -23,7 +22,7 @@ final class EnsureActiveStaff
             HttpStatusCodeEnum::UNAUTHORIZED->value,
         );
 
-        if ($staff->status !== UserStatus::Active || $staff->roles->count() !== 1) {
+        if (! $staff->isActiveStaff()) {
             $this->logout->execute($request->session());
             abort(HttpStatusCodeEnum::FORBIDDEN->value);
         }

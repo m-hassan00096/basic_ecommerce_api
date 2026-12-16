@@ -1,2 +1,5 @@
 *
 !.gitignore
+
+!mail/
+!mail/*.blade.php
