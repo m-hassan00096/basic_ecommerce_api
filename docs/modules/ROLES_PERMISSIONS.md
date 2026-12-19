@@ -2,7 +2,7 @@
 
 [Requirements](../PRD.md) · [Authentication](ADMIN_AUTH.md) · [User management](USER_MANAGEMENT.md)
 
-**Current implementation** — The role seeder, both alias columns and a unique single-role constraint are present. The permission mapping and role selector endpoint remain pending.
+**Current implementation** — The role seeder, both alias columns and a unique single-role constraint are present. The read-only role selector and permission checks are implemented. The role-to-permission mapping remains pending.
 
 ## Approved decisions
 
@@ -47,26 +47,28 @@ Keep the package's normal tables and relationships. For the staff model, enforce
 
 ## Access checks and deferred grants
 
-| Operation | Proposed check | Decision |
+| Operation | Current check | Decision |
 | --- | --- | --- |
 | View own profile | Authenticated active user, `GET /api/admin/auth/me` | Read-only. No self-service profile editor |
 | Change own password | Authenticated active user, `PUT /api/admin/auth/password` | Verify the current password |
 | List and inspect staff | `view_users` | Grant mapping pending |
-| Create a user with an initial role | `create_users` plus authorization for the requested role | Grant mapping pending |
+| Create a user with an initial role | `create_users` and `assign_user_roles` plus target role authorization | Grant mapping pending |
 | Edit name, email or avatar via `PUT /api/admin/users/{user}` | `update_users` | Grant mapping pending |
-| Replace a role | `assign_user_roles` plus authorization for the target role | Grant mapping pending |
+| Replace a role | `update_users` and `assign_user_roles` plus target role authorization | Grant mapping pending |
 | Change status via `PATCH /api/admin/users/{user}/status` | `change_user_status` | Grant mapping pending |
-| Read the two role options | Authorized use of list filters or a user form | Read-only lookup |
+| Read the two role options | Any of `view_users`, `create_users` or `update_users` | Read-only lookup |
 | Edit roles, permissions or grants | No endpoint | Deferred |
 
-The candidate permission names describe checks to discuss. They do not assign capabilities to either role. In particular, permission to edit a name must never allow changing a role through the same request.
+The backend checks these provisional names. Tests grant them only to isolated role fixtures. The production seeder preserves the deferred mapping. Editing name, email or avatar with the same role requires `update_users` alone.
+
+**Interim restriction for review** — Only an active admin with the relevant permissions may assign the admin role or modify an existing administrator. This prevents an employee from promoting themselves or changing an administrator’s recovery email. The role name alone grants no management access.
 
 ## Acceptance coverage
 
 - [x] Repeated seeding preserves users and assignments and creates exactly the two expected roles on a fresh database.
-- [ ] Changing only `alias_name` changes displayed text without changing any permission decision.
-- [ ] Both role and permission resources expose `name` and `aliasName`. The selector supplies IDs without hardcoding.
-- [ ] A role replacement leaves one active assignment. Invalid roles, wrong-guard roles and direct grants are rejected.
+- [x] Changing only `alias_name` changes displayed text without changing any permission decision.
+- [x] Both role and permission resources expose `name` and `aliasName`. The selector supplies IDs without hardcoding.
+- [x] A role replacement leaves one active assignment. Invalid roles, wrong-guard roles and direct grants are rejected.
 - [ ] Test both access and denial for each operation once its grants are decided. No role or permission mutation endpoints are registered.
 
 ## Implementation references

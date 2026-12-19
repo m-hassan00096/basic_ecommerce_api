@@ -2,7 +2,7 @@
 
 [Requirements](../PRD.md) · [Authentication](ADMIN_AUTH.md) · [Roles and permissions](ROLES_PERMISSIONS.md)
 
-**Current implementation** — The database schema and user model are ready. The endpoints in this document are the approved contract for the next implementation stage.
+**Current implementation** — All six endpoints are on `0001-feature/user-management`. Access is denied until matching permissions are granted. Role assignments for business permissions remain deferred.
 
 ## Dashboard behavior
 
@@ -77,7 +77,7 @@ GET /api/admin/users?filter[status]=0&filter[role]=2&filter[search]=alex&page=1&
 - `filter[role]` matches the selected role ID through the Spatie relationship. Resolve the ID from the selector and avoid hardcoded IDs or aliases.
 - `filter[search]` is a trimmed partial match against the name **or** email. Group both fields in one callback so they cannot bypass other filters or access restrictions.
 - Combine conditions as `authorized scope AND status AND role AND (name matches OR email matches)`. Omit absent conditions. Use parameters for search values.
-- Paginate in MySQL. Eager-load roles. Use a stable default order by descending user ID. If sorting is enabled, allowlist fields and use ID as a tie-breaker. Validate pagination inputs and cap page size.
+- Paginate in MySQL. Eager-load roles. Use a stable default order by descending user ID. The page size defaults to 20 and accepts 1 through 100. The first page is 1. Custom sorting, unsupported filters and invalid pagination produce a 422 response. Treat commas, percent signs and underscores in search terms literally.
 
 Example list item inside the shared `ApiResponse` collection. The ID and alias are illustrative.
 
@@ -102,18 +102,26 @@ Example list item inside the shared `ApiResponse` collection. The ID and alias a
 - Prevent self-deactivation and self-promotion. Reject an attempt to disable or demote the last active `admin`. Serialize competing changes to the active admin set and check the invariant inside the transaction.
 - Revoke access when disabling a user. Re-enabling restores login eligibility only. Retain historical references.
 
-## Acceptance tests to write
+### Concurrency and access
 
-- [ ] The list presents only the four requested columns. A changed role alias appears without changing authorization.
-- [ ] Search matches either field. When filtering inactive employees, an active admin matching only by email stays excluded. Test status `0`, role-only queries, combined filters, blank search, pagination and no results.
-- [ ] Reject malformed input and duplicate staff emails. A client with the same email does not block creation.
-- [ ] Accept an eight-character password containing all three classes and no symbol. Reject seven characters or any missing required class.
-- [ ] Accept each supported image format at the size boundary. Reject an oversized image, an invalid image and unsupported extensions. Verify replacement rollback.
-- [ ] Reject an invalid role, unauthorized role change, self-deactivation and the loss of the last active admin, including concurrent requests.
-- [ ] Verify user edits via PUT and multipart `_method=PUT`. Omitting the avatar preserves its current path. A PATCH on the general user URL returns `405`.
-- [ ] The status subresource accepts PATCH. Repeating the same target state is safe. Updating the user cannot bypass status or password controls.
-- [ ] No deletion route exists. A caller with profile access alone cannot edit a user through the management API.
-- [ ] A failed role assignment rolls back user creation. Query count stays bounded as the page grows.
+Management writes lock the shared `web` admin role row first, then reload and lock the actor and target inside the transaction. This serializes checks against the last active admin. An inactive actor or a stale grant cannot authorize the next write. See the [current checks](ROLES_PERMISSIONS.md#access-checks-and-deferred-grants).
+
+An existing account without a role remains visible with `role: null` for authorized repair. It cannot sign in. Staff login and protected requests require one supported role on the staff guard.
+
+## Acceptance coverage
+
+- [x] The list presents only the four requested columns. A changed role alias appears without changing authorization.
+- [x] Search matches either field. When filtering inactive employees, an active admin matching only by email stays excluded. Test status `0`, role-only queries, combined filters, blank search, pagination and no results.
+- [x] Reject malformed input and duplicate staff emails. The uniqueness check is scoped to the staff table.
+- [x] Accept an eight-character password containing all three classes and no symbol. Reject seven characters or any missing required class.
+- [x] Accept each supported image format at the size boundary. Reject an oversized image, an invalid image and unsupported extensions. Verify replacement rollback.
+- [x] Reject an invalid role, unauthorized role change, self-deactivation and the loss of the last active admin, including concurrent requests.
+- [x] Verify user edits via PUT and multipart `_method=PUT`. Omitting the avatar preserves its current path. A PATCH on the general user URL returns `405`.
+- [x] The status subresource accepts PATCH. Repeating the same target state is safe. Updating the user cannot bypass status or password controls.
+- [x] No deletion route exists. A caller with profile access alone cannot edit a user through the management API.
+- [x] A failed role assignment rolls back user creation. Query count stays bounded as the page grows.
+
+- [ ] Verify separate identities sharing an email once the client module exists.
 
 ## Implementation references
 

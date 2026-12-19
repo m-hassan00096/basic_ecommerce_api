@@ -15,7 +15,20 @@ Laravel 12 REST API for one React dashboard and two Next.js storefronts sharing 
 | POST | `/api/admin/auth/forgot-password` | Request a six-digit email code with a generic acknowledgment |
 | POST | `/api/admin/auth/reset-password` | Consume the code and require a fresh login |
 
-The staff schema and role seeder are ready. The seeder creates `admin` and `employee` without adding accounts or granting permissions. Staff provisioning and the user management endpoints are pending. There are no default credentials or public staff registration.
+### Staff management
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/admin/users` | Paginate and filter by status, role ID and name or email |
+| GET | `/api/admin/users/{user}` | Read one staff record including its avatar URL |
+| POST | `/api/admin/users` | Create an account and assign exactly one seeded role |
+| PUT | `/api/admin/users/{user}` | Update name, email, role and optional avatar |
+| PATCH | `/api/admin/users/{user}/status` | Set the target status to 0 or 1 |
+| GET | `/api/admin/roles` | Read the two role options |
+
+The seeder creates `admin` and `employee` without adding accounts or granting permissions. A fresh installation denies management requests until the [permission mapping](docs/modules/ROLES_PERMISSIONS.md#access-checks-and-deferred-grants) is approved and seeded. There are no default credentials or public staff registration.
+
+See the [user management contract](docs/modules/USER_MANAGEMENT.md) for request fields and examples. For public avatars run `php artisan storage:link` once and configure `APP_URL`. Allow uploads of at least 5 MiB at the PHP and HTTP server layers, with extra headroom for the multipart request. Send avatar changes as multipart POST with `_method=PUT` when needed.
 
 ## Local setup
 

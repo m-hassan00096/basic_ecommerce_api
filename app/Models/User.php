@@ -19,6 +19,8 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasRoles, Notifiable;
 
+    public const STAFF_ROLES = ['admin', 'employee'];
+
     protected $guard_name = 'web';
 
     protected $fillable = ['name', 'email', 'password', 'avatar'];
@@ -44,7 +46,9 @@ class User extends Authenticatable
 
     public function isActiveStaff(): bool
     {
-        return $this->status === UserStatus::Active && $this->roles->count() === 1;
+        return $this->status === UserStatus::Active
+            && $this->roles->count() === 1
+            && $this->hasRole(self::STAFF_ROLES, 'web');
     }
 
     protected function email(): Attribute

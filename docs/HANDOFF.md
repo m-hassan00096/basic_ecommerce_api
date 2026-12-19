@@ -2,7 +2,7 @@
 
 **16 December 2026 · Dashboard access and staff management**
 
-Review `feature/admin-auth` against `development`. The pre-split snapshot is on `backup/pre-admin-auth-split-9b2c7dd`. Follow the [branching strategy](../STANDARDS.md#8-git-branching-strategy) for subsequent modules. See the [setup guide](../README.md) for the current endpoints and local configuration. The module documents describe the approved target. Only the features listed below are implemented.
+[Auth PR #1](https://github.com/m-hassan00096/basic_ecommerce_api/pull/1) merged into `development` at `c76006d`. The first numbered branch is `0001-feature/user-management`, based on that merge. Review it against `development`. The next available prefix is `0002-` at this revision. Recheck remote branches and pull requests before using it. The pre-split snapshot is on `backup/pre-admin-auth-split-9b2c7dd`. Follow the [branching strategy](../STANDARDS.md#8-git-branching-strategy) for subsequent modules. See the [setup guide](../README.md) for the current endpoints and local configuration. The module documents describe the approved target. Only the features listed below are implemented.
 
 ## Start here
 
@@ -30,23 +30,30 @@ Review `feature/admin-auth` against `development`. The pre-split snapshot is on 
 - Forgot password, email OTP and password reset use one protected digest per account. SMTP runs outside the transaction after the response. Failures remove only the matching issuance.
 - Use transactional Eloquent model updates for staff edits. Password changes and deactivation automatically revoke stored sessions, personal access tokens and pending codes. Email changes clear pending codes. Bulk updates bypass these checks.
 
+- Six staff management endpoints cover listing, detail, creation, PUT updates, explicit status changes and the role selector. The profile stays read-only. The user list uses Spatie Query Builder, eager loading and bounded database pagination.
+- The management routes use [provisional permission names](modules/ROLES_PERMISSIONS.md#access-checks-and-deferred-grants). Neither role receives new grants. Tests use isolated permission fixtures. An operator needs an explicit grant even for edits to their own staff record.
+- Avatar files use the public disk. A failed write removes the new upload. A successful replacement removes the old file after commit. Configure the storage link and server upload limits before browser testing.
+
 | Verification on PHP 8.2.32 | Result |
 | --- | --- |
-| In-memory SQLite | 43 tests passed, 343 assertions |
-| MySQL 8.4.13, disposable database | 43 tests passed, 343 assertions |
+| In-memory SQLite | 79 tests passed, 607 assertions |
+| MySQL 8.4.13, disposable database | 79 tests passed, 607 assertions |
 | Migrations, two seeder runs and rollback | Passed on MySQL |
 | Clean install from composer.lock | Passed, including config, route and view cache builds |
 | HTTP session smoke test | Missing CSRF token returned 419. Login and profile returned 200, logout returned 204 and subsequent profile access returned 401. |
 | Password change over HTTP | The current browser stayed signed in. The second browser lost access. |
 | Concurrent OTP reset on MySQL | Two PHP servers received the same code with different passwords. One returned 204 and one returned 422. Both old sessions lost access and only the winning password worked. |
 | Local SMTP capture | A six-digit code arrived. The same acknowledgment was returned for unknown, disabled and enabled staff. Delaying SMTP by one second did not hold up the client response. |
+| Staff directory | Query count stayed constant for pages of 1 and 15 users. Role, status and grouped search worked together. |
+| Avatar boundaries and rollback | PNG, JPG, JPEG and WebP at 5 MiB passed. An extra byte failed. Simulated write and role assignment failures left no orphan upload. |
+| Concurrent staff changes on MySQL | Independent sessions on two PHP servers demoted themselves at the same time (200, 422) or attempted to disable each other (200, 403). Each run retained one active admin. Concurrent creation for one email produced 201 and 422 and one record. |
 | Composer validation, platform check and Pint | Passed |
 
 Boost MCP returned version-specific documentation and the staff schema. This Boost release did not expose Application Info. Use Artisan and Composer for the installed versions.
 
 ## Next work
 
-1. Review the auth pull request before merging into `development`. Configure the selected SMTP provider and test response timing in the deployed environment before enabling live recovery.
-2. Start `0001-feature/user-management` from the updated `development` after integration. Implement the staff management endpoints, including transactional single-role assignment, search, pagination, validated avatar uploads and the role selector. Exercise last-admin changes concurrently on MySQL.
-3. Preserve the deferred permission decision. Confirm actual grants before enabling management actions. The current seeder intentionally leaves grants untouched.
-4. Confirm the dashboard and API domains and verify real React integration. Production deployment and live email delivery have not been performed.
+1. Review `0001-feature/user-management` for integration into `development`. Keep the number in the branch history after integration.
+2. Confirm the role matrix and assignment restrictions before enabling management for real users. Seed only the agreed mappings, preserving assignments.
+3. Confirm the dashboard and API domains, test the public storage link and verify the React integration.
+4. Configure the chosen SMTP provider and check delivery and response timing in the deployed environment. Live delivery and deployment remain open.
