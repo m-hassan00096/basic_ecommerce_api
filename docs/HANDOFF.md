@@ -18,7 +18,7 @@ Build for one Next.js store, one React dashboard and one Laravel 12 backend. Use
 
 Read the [client design](modules/CLIENTS.md) before implementation. The test results below cover the merged staff and authentication code. The planned client schema, routes and tests have not been implemented.
 
-- A dashboard contact can exist without credentials. Keep login capability independent of the active or suspended status. Registered clients use email and password with email OTP for activation and recovery.
+- A dashboard contact requires a name and unique phone. Email is optional and unique when supplied. Keep login capability independent of status. Verify ownership before converting a contact to an online account on the same client ID. Registered clients sign in with email and password only. Email OTP covers activation and recovery.
 - A guest supplies name, phone and delivery address. Notes are optional. A suspended phone blocks guest checkout. A permitted guest order has a null client reference and its own delivery details.
 - The first tabs are Basic information and Addresses. The Orders tab follows the orders module. Saved addresses have governorate, city, detailed address, optional notes and one default when the book is non-empty.
 - Dashboard staff profiles remain read-only. Customers can edit their own profiles. Keep the two identities and their OTP challenges separate.
@@ -71,7 +71,7 @@ Boost MCP returned version-specific documentation and the staff schema. This Boo
 
 ## Next work
 
-1. Resolve [the three open identity cases](modules/CLIENTS.md#decisions-for-review) before choosing client email constraints and deletion indexes. Then start dashboard client management on the existing branch. Follow the [delivery sequence](modules/CLIENTS.md#delivery-sequence).
+1. Resolve [reuse after soft deletion](modules/CLIENTS.md#decisions-for-review) before finalizing the uniqueness constraints. Reserving the identifiers and restoring the original record is a recommendation pending approval. Then start dashboard client management on the existing branch. Follow the [delivery sequence](modules/CLIENTS.md#delivery-sequence).
 2. Keep the staff permission matrix deferred until the business grants are confirmed. Preserve existing assignments.
 3. Verify the React integration and avatar storage link, then check domain and cookie settings for the dashboard and store.
 4. Configure the chosen SMTP provider and test delivery in the deployed environment. Live delivery and deployment remain open.

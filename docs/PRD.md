@@ -24,15 +24,16 @@ One online store uses Next.js, a React dashboard and a Laravel 12 monolith backe
 
 | ID | Approved business behavior |
 | --- | --- |
-| CLIENT-01 | An administrator can record a customer without login credentials, edit the record, suspend or reactivate it and soft-delete it. Keep previous orders. |
+| CLIENT-01 | Staff can create a contact with a name and unique phone. Email is optional and unique when supplied. No credentials are required. Authorized administrators can edit, suspend, reactivate and soft-delete clients while preserving orders. |
 | CLIENT-02 | The directory displays name, phone, email and status. Group partial search on name, phone and email under the exact status filter. |
 | CLIENT-03 | Show basic details and addresses on separate tabs. Add the Orders tab in the orders phase. |
-| CLIENT-04 | A registered client has a name, unique phone, unique email, password and status. Verify registration with an email OTP. Use email and password for login and an email OTP for recovery. Support logout, password change and viewing and editing the client profile. |
+| CLIENT-04 | A registered client has a name, unique phone, unique email, password and status. Verify registration with an email OTP. Use email as the sole login identifier with a password. Use an email OTP for recovery. Support logout, password change and viewing and editing the client profile. |
 | CLIENT-05 | Staff and the signed-in owner can manage addresses. Store governorate, city, address, optional notes and default selection. Make the first address the default and automatically replace a deleted default if any addresses remain. |
+| CLIENT-06 | Verify ownership before enabling an online account on an existing contact. Keep the same client ID. Never grant access by matching a phone alone. |
 | CHECKOUT-01 | Allow guest checkout with name, phone and delivery address. Notes are optional. Save a delivery snapshot with a null client reference. Do not create an account or match guest orders to a later registration. |
 | CHECKOUT-02 | Block guest checkout for a suspended client's normalized phone. A phone match must never disclose account data. |
 
-The [remaining identity decisions](modules/CLIENTS.md#decisions-for-review) concern contact-only email, converting existing records to accounts, and reuse after soft deletion. Delivery snapshots, guest checkout and order history are scheduled for the corresponding later phases.
+The [remaining identity decision](modules/CLIENTS.md#decisions-for-review) concerns whether soft-deleted records reserve the phone and email. Delivery snapshots, guest checkout and order history are scheduled for the corresponding later phases.
 
 ## Phase 1
 

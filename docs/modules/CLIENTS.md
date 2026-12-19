@@ -8,7 +8,7 @@
 
 | Situation | What is saved | Access |
 | --- | --- | --- |
-| Staff records a customer without a login | A persistent client record with contact details. Addresses can be added from the dashboard. | No password or login. The record can be active or suspended. |
+| Staff records a customer without a login | Name and unique phone are required. Email is optional and unique when provided. Staff can add addresses from the dashboard. | No password or login. The record can be active or suspended. |
 | Customer has an online account | A client with a name, unique phone, unique email, verified email and password hash. | Email and password sign-in after OTP verification. The client manages their profile and addresses. |
 | Guest places an order | The order captures delivery details with `client_id = null`. Checkout creates no client or credentials. | No access to saved addresses, account information or order history through contact matching. |
 
@@ -44,12 +44,18 @@ GET /api/admin/clients?filter[search]=alex&filter[status]=0&page=1&perPage=20
 ## Customer account
 
 - Customers register with name, phone, email and a password. Both normalized phone and email must be unique among client identities. A matching staff email is valid because it belongs to a separate identity system.
-- Verify registration with an email OTP before granting access. Normal sign-in uses email and password. Implement logout, email OTP password recovery, password reset, authenticated password change, profile retrieval and profile editing.
+- Verify registration with an email OTP before granting access. Email is the only sign-in identifier. Verify the password at login. Phone is a contact field and is used for guest checkout restrictions. Implement logout, email OTP password recovery, password reset, authenticated password change, profile retrieval and profile editing.
 - Customer profile editing is available to the signed-in customer. The dashboard staff profile stays read-only. Derive the client from the authenticated session. Keep status, role and ownership fields out of customer edits.
 - Suspending a client blocks sign-in, revokes existing client access and invalidates outstanding challenges. A suspended phone is also blocked at guest checkout. Reactivation does not restore old sessions.
 - Treat an email change as a change to the login identity. Verify the new email before enabling it for sign-in or recovery. Reset requests cannot turn a contact without credentials into an online account.
 
 **Proposed OTP settings** — Reuse the dashboard defaults of six digits, five minutes of validity, a 60-second resend interval and five failed attempts. Separate registration, login email changes and password recovery by purpose. Keep customer codes independent from staff codes. Store protected digests, rate-limit requests, invalidate replaced codes and consume a successful code with the associated write in one transaction. Exclude codes and passwords from responses and logs.
+
+### Activating an existing contact
+
+If a customer requests registration with a phone already held by a client without credentials, verify ownership before enabling access on the existing record. Keep the same client ID, saved addresses and explicitly linked orders. Do not link guest orders. A phone match alone cannot establish ownership.
+
+**Proposed verification flow** — If the existing record has a verified email, send the activation OTP to that address. If the record has no verified email, require an authorized administrator to confirm ownership before sending an OTP to the new address. A code sent to a newly supplied email proves access to that mailbox only. Recheck the client status and uniqueness constraints when consuming the challenge and setting the password. Do not activate a suspended or deleted record through registration.
 
 ## Address rules
 
@@ -82,13 +88,12 @@ The guest restriction applies to the submitted phone number. It cannot identify 
 
 ## Decisions for review
 
-The following cases still need a business decision. The suggested behavior is provisional.
+**Open decision — reusing contact details after soft deletion.** The following recommendation is pending approval.
 
-| Case | Proposed handling | Why it matters |
-| --- | --- | --- |
-| Staff adds a client without login credentials | Require name and phone. Make email optional only for this case. | A registered account still requires a unique verified email. |
-| Someone registers with the phone of a contact already in the dashboard | Require an administrator to confirm the link. Then let the customer verify their email by OTP and set a password on the same record. Never grant access by matching a phone alone. | Preserves ownership of addresses and any linked orders without creating a duplicate. |
-| A deleted client's email or phone is reused | Reserve contact details for the original record and allow staff-assisted restoration. Keep any suspension effective until explicitly lifted. | Determines whether uniqueness includes deleted rows and how the guest block survives deletion. |
+- Reserve the normalized phone and any stored email on the deleted client. Prevent automatic re-registration, linking and restoration on a match.
+- After verifying the original customer's identity, allow an authorized administrator to restore the same record. Keep any prior suspension in place until explicitly lifted. A suspended number remains blocked at guest checkout.
+- If a phone number has been reassigned to another person, an administrator can review and release that number separately. Preserve the original record and its history. The new holder receives no access to that history.
+- Use suspension for a purchasing ban. Keep soft deletion for archiving. Preserve already placed orders in both cases.
 
 ## Proposed database design
 
@@ -96,14 +101,14 @@ Start with one client row per persistent customer. Derive `hasAccount` from cred
 
 | Table | Columns and constraints |
 | --- | --- |
-| `clients` | `id` primary key, `name`, normalized `phone` as a unique string, normalized `email` unique when present, nullable `password` hash, nullable `email_verified_at`, indexed `status` as an unsigned tiny integer, `created_at`, `updated_at`, `deleted_at` |
+| `clients` | `id` primary key, `name`, normalized `phone` as a unique string, nullable normalized `email` unique when present and required for online accounts, nullable `password` hash, nullable `email_verified_at`, indexed `status` as an unsigned tiny integer, `created_at`, `updated_at`, `deleted_at` |
 | `client_addresses` | `id`, indexed `client_id` referencing `clients.id`, `governorate`, `city`, `address`, nullable `notes`, boolean `is_default`, timestamps |
 | `client_otp_challenges` | Challenge ID, purpose, target email, client reference where applicable, protected digest, expiry, failed attempts and send time. A registration challenge can exist before account creation. |
 | Future `orders` | Nullable `client_id` referencing a known customer, plus a delivery snapshot independent of the address book. Preserve orders when a client is soft-deleted. |
 
 Use a `ClientStatus` integer enum with `0` suspended and `1` active. A customer may sign in only with an active, non-deleted record, verified email and valid password. Store no placeholder passwords. Exclude secrets from serialization. Enforce uniqueness in the database and translate concurrent conflicts into field validation errors.
 
-**Design choices to confirm** — Treat governorate and city as text for the initial address form. Reference tables and shipping rates are outside this change. Use the existing password rule of at least eight characters with uppercase, lowercase and a digit. Confirm the contact-only email and soft-deletion policies below before finalizing the identity indexes.
+**Design choices to confirm** — Treat governorate and city as text for the initial address form. Reference tables and shipping rates are outside this change. Use the existing password rule of at least eight characters with uppercase, lowercase and a digit. Confirm whether deleted clients reserve their identifiers before finalizing the unique indexes.
 
 ## Proposed API contract
 
@@ -116,7 +121,7 @@ Require an active authenticated staff session and server-side authorization for 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/admin/clients` | Paginated directory with search and status filter |
-| POST | `/api/admin/clients` | Create a persistent client without creating login credentials |
+| POST | `/api/admin/clients` | Create a contact with required `name` and `phone` and optional `email`, without login credentials |
 | GET | `/api/admin/clients/{client}` | Basic information for the first tab |
 | PUT | `/api/admin/clients/{client}` | Edit contact fields |
 | PATCH | `/api/admin/clients/{client}/status` | Set an explicit active or suspended status |
@@ -140,10 +145,10 @@ Prefix these paths with `/api/storefront/auth`. Keep all credentials and verific
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| POST | `/register` | Start registration and send the email verification OTP |
+| POST | `/register` | Start registration or route an existing contact through ownership verification |
 | POST | `/verify-email` | Verify the challenge and finish registration |
 | POST | `/resend-otp` | Replace a pending challenge subject to its cooldown |
-| POST | `/login` | Authenticate with email and password |
+| POST | `/login` | Authenticate with email and password. Reject phone as the login identifier |
 | POST | `/logout` | End the current customer session |
 | POST | `/forgot-password` | Request a password reset using email OTP |
 | POST | `/reset-password` | Verify and consume the recovery code while replacing the password |
@@ -153,7 +158,7 @@ Prefix these paths with `/api/storefront/auth`. Keep all credentials and verific
 
 ## Delivery sequence
 
-1. Finalize the identity decisions. Add client storage and dashboard listing, detail, creation, edits, status and soft deletion.
+1. Settle the soft-deletion reuse policy. Add client storage and dashboard listing, detail, creation, edits, status and soft deletion.
 2. Implement the address book, including concurrent default changes and ownership checks.
 3. Implement client registration, email OTP verification, login, recovery, logout and profile management. Expose customer address operations using the authenticated client.
 4. Integrate guest checkout and delivery snapshots with orders. Add the Orders tab when the order module is ready.
@@ -164,7 +169,9 @@ These are planned tests. Run the applicable feature suite on SQLite and a dispos
 
 ### Client records and access
 
-- [ ] Staff can create a client without a password and add an address. The client cannot sign in or use password reset to obtain access.
+- [ ] Staff can save more than one contact with distinct phone numbers and no email or password. Reject duplicate phones and duplicate supplied emails. These contacts cannot sign in or use password reset to obtain access.
+- [ ] A matching phone or a code sent only to a new email cannot unlock an existing record. Successful ownership verification upgrades the same record exactly once without linking guest orders.
+- [ ] Login accepts the registered email and password. Supplying the phone in place of the email fails.
 - [ ] A registered client requires unique normalized email and phone. Duplicate and simultaneous submissions cannot create two records.
 - [ ] A staff account and customer can share an email without sharing credentials, sessions, codes or permissions.
 - [ ] The list returns the four display fields and row ID. Name, email and phone searches respect the selected status, including 0. Query counts stay bounded.
