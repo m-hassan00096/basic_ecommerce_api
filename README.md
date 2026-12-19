@@ -1,6 +1,6 @@
 # Basic E-commerce API
 
-Laravel 12 REST API for one React dashboard and two Next.js storefronts sharing a product catalog. This repository contains the backend only.
+Laravel 12 REST API for one Next.js store and one React dashboard. This repository contains the backend only.
 
 ## What runs today
 
@@ -66,6 +66,6 @@ Recovery explicitly uses Laravel's `smtp` mailer to avoid writing codes to the d
 
 ## Project documentation
 
-[Backend standards](STANDARDS.md) · [Requirements](docs/PRD.md) · [Handoff and test results](docs/HANDOFF.md) · [Authentication](docs/modules/ADMIN_AUTH.md) · [Users](docs/modules/USER_MANAGEMENT.md) · [Roles and permissions](docs/modules/ROLES_PERMISSIONS.md)
+[Backend standards](STANDARDS.md) · [Requirements](docs/PRD.md) · [Handoff and test results](docs/HANDOFF.md) · [Authentication](docs/modules/ADMIN_AUTH.md) · [Users](docs/modules/USER_MANAGEMENT.md) · [Roles and permissions](docs/modules/ROLES_PERMISSIONS.md) · [Client plan](docs/modules/CLIENTS.md)
 
 The application skeleton comes from [Laravel](https://github.com/laravel/laravel/tree/v12.12.2). See the [Laravel notice](docs/LARAVEL_NOTICE.md).

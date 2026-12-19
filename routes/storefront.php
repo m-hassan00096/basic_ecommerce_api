@@ -1,3 +1,3 @@
 <?php
 
-// Shared routes for both storefronts.
+// Customer-facing routes for the store.
