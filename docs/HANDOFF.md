@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | Dashboard authentication | `feature/admin-auth` | [PR #1](https://github.com/m-hassan00096/basic_ecommerce_api/pull/1) merged into `development` at `c76006d` |
 | Staff management | `0001-feature/user-management` | [PR #2](https://github.com/m-hassan00096/basic_ecommerce_api/pull/2) merged into `development` at `8a69d87` |
-| Clients and delivery addresses | `0002-feature/clients` | Based on `8a69d87`. Planning only. |
+| Clients and delivery addresses | `0002-feature/clients` | Based on `8a69d87`. Client requirements, proposed schema, routes and test cases recorded. Implementation pending. |
 
 The next prefix is `0003-` as of this revision. Recheck branches and pull requests before using it. Follow the [branching strategy](../STANDARDS.md#8-git-branching-strategy). The pre-split snapshot is on `backup/pre-admin-auth-split-9b2c7dd`.
 
@@ -16,7 +16,12 @@ The next prefix is `0003-` as of this revision. Recheck branches and pull reques
 
 Build for one Next.js store, one React dashboard and one Laravel 12 backend. Use a single customer directory, catalog, inventory and order flow. Keep customer identity independent from staff access.
 
-Read the [client plan](modules/CLIENTS.md) for the next business review. The API still has no client schema or storefront endpoints. The test results below cover the merged staff and authentication code.
+Read the [client design](modules/CLIENTS.md) before implementation. The test results below cover the merged staff and authentication code. The planned client schema, routes and tests have not been implemented.
+
+- A dashboard contact can exist without credentials. Keep login capability independent of the active or suspended status. Registered clients use email and password with email OTP for activation and recovery.
+- A guest supplies name, phone and delivery address. Notes are optional. A suspended phone blocks guest checkout. A permitted guest order has a null client reference and its own delivery details.
+- The first tabs are Basic information and Addresses. The Orders tab follows the orders module. Saved addresses have governorate, city, detailed address, optional notes and one default when the book is non-empty.
+- Dashboard staff profiles remain read-only. Customers can edit their own profiles. Keep the two identities and their OTP challenges separate.
 
 ## Start here
 
@@ -66,7 +71,7 @@ Boost MCP returned version-specific documentation and the staff schema. This Boo
 
 ## Next work
 
-1. Confirm customer sign-in, checkout and delivery address rules. Start with the customer directory after agreeing on the minimum fields and uniqueness rules.
+1. Resolve [the three open identity cases](modules/CLIENTS.md#decisions-for-review) before choosing client email constraints and deletion indexes. Then start dashboard client management on the existing branch. Follow the [delivery sequence](modules/CLIENTS.md#delivery-sequence).
 2. Keep the staff permission matrix deferred until the business grants are confirmed. Preserve existing assignments.
 3. Verify the React integration and avatar storage link, then check domain and cookie settings for the dashboard and store.
 4. Configure the chosen SMTP provider and test delivery in the deployed environment. Live delivery and deployment remain open.

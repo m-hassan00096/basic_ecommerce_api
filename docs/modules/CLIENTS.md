@@ -2,61 +2,185 @@
 
 [Product requirements](../PRD.md) · [Development handoff](../HANDOFF.md) · [Backend standards](../../STANDARDS.md)
 
-**Planning draft · 19 December 2026**
+**Business review · 19 December 2026** — This is the design for `0002-feature/clients`. The approved behavior is listed first. The schema, route names and test plan below describe future work. No customer endpoints or migrations have been shipped.
 
-The current scope is one online store, one React dashboard and a Laravel 12 API. Staff use `users`. Customers use `clients`. This document proposes the first customer workflow. No client endpoint or migration is live yet.
+## Customer types
 
-## First customer journey
+| Situation | What is saved | Access |
+| --- | --- | --- |
+| Staff records a customer without a login | A persistent client record with contact details. Addresses can be added from the dashboard. | No password or login. The record can be active or suspended. |
+| Customer has an online account | A client with a name, unique phone, unique email, verified email and password hash. | Email and password sign-in after OTP verification. The client manages their profile and addresses. |
+| Guest places an order | The order captures delivery details with `client_id = null`. Checkout creates no client or credentials. | No access to saved addresses, account information or order history through contact matching. |
 
-A customer can browse products before entering personal details. At checkout they supply a recipient, phone number and delivery address. A signed-in customer can reuse a saved address. The order keeps a copy of the delivery details so a future address edit cannot redirect an existing order.
+A record can exist without credentials. Keep that separate from the active or suspended state. A guest order stays independent even if a client later registers using the same number. The staff and client identity systems remain separate.
 
-Start with the staff directory and address book. Decide how customers identify themselves before adding registration, recovery or checkout. Keep the dashboard and customer sessions independent even if both accounts use the same email.
+## Dashboard
+
+Authorized administrators can create, inspect, edit, suspend, reactivate and soft-delete clients. Soft deletion preserves historical orders. Never give a client an employee role or accept direct grants from a client request. Employee access is still undecided.
+
+### Directory
+
+| Visible column | API field | How it is used |
+| --- | --- | --- |
+| Name | `name` | Shared search |
+| Phone | `phone` | Shared search |
+| Email | `email` | Shared search |
+| Status | `status` | Exact filter |
+
+Return `id` for row actions. Use the four visible columns above. The detail response can also expose `hasAccount` to distinguish an active contact without credentials from a customer who can sign in.
+
+Use Spatie Query Builder with grouped partial search, an exact status filter and SQL pagination. Keep the existing defaults of 20 records per page, up to 100, ordered by descending ID. Exclude soft-deleted clients. Group name, phone and email under a single OR condition inside the authorized scope and status filter. Preserve `0` when filtering inactive clients. Search a canonical phone representation to tolerate formatting differences.
+
+```http
+GET /api/admin/clients?filter[search]=alex&filter[status]=0&page=1&perPage=20
+```
+
+### Client detail
+
+1. **Basic information** shows name, phone, email, status and whether an online account exists. Separate contact edits from status changes and credential operations.
+2. **Addresses** lists the client's saved addresses. Staff can add, edit, delete and designate a default. Load this tab separately from the list.
+3. **Orders** is deferred to the orders module. Include orders explicitly linked to this client. Never infer ownership from a guest phone number.
+
+## Customer account
+
+- Customers register with name, phone, email and a password. Both normalized phone and email must be unique among client identities. A matching staff email is valid because it belongs to a separate identity system.
+- Verify registration with an email OTP before granting access. Normal sign-in uses email and password. Implement logout, email OTP password recovery, password reset, authenticated password change, profile retrieval and profile editing.
+- Customer profile editing is available to the signed-in customer. The dashboard staff profile stays read-only. Derive the client from the authenticated session. Keep status, role and ownership fields out of customer edits.
+- Suspending a client blocks sign-in, revokes existing client access and invalidates outstanding challenges. A suspended phone is also blocked at guest checkout. Reactivation does not restore old sessions.
+- Treat an email change as a change to the login identity. Verify the new email before enabling it for sign-in or recovery. Reset requests cannot turn a contact without credentials into an online account.
+
+**Proposed OTP settings** — Reuse the dashboard defaults of six digits, five minutes of validity, a 60-second resend interval and five failed attempts. Separate registration, login email changes and password recovery by purpose. Keep customer codes independent from staff codes. Store protected digests, rate-limit requests, invalidate replaced codes and consume a successful code with the associated write in one transaction. Exclude codes and passwords from responses and logs.
+
+## Address rules
+
+The customer and an authorized administrator can manage the address book. Each address has exactly five business fields.
+
+| API key | Database column | Rule |
+| --- | --- | --- |
+| `governorate` | `governorate` | Required |
+| `city` | `city` | Required |
+| `address` | `address` | Required detailed delivery address |
+| `notes` | `notes` | Optional extra instructions |
+| `isDefault` | `is_default` | Boolean controlled by the default-address rules |
+
+1. The first address becomes the default automatically.
+2. If the client has any addresses, exactly one is the default. Selecting a new default replaces the previous one. Selecting it again is safe.
+3. If the default is deleted, promote a remaining address automatically. Use the lowest remaining ID for deterministic selection. Deleting the only address leaves an empty book.
+4. Lock the parent client before changing addresses. Apply the change and default selection in one transaction. Scope the address lookup to the selected client. A customer cannot access another customer's addresses.
+5. A later edit or deletion never changes the delivery details already saved on an order.
+
+## Guest checkout
+
+**Required** — Customer name, phone, governorate, city and detailed address. Delivery notes are optional. No email, password or sign-in is required. The checkout implementation belongs to the cart and orders phases.
+
+1. Normalize the submitted phone using the same rule as client creation, editing and registration. Keep it as a string. Resolve the supported country format before implementing normalization.
+2. Check for a suspended client with that phone on the server, including a suspended contact without a login. Repeat the check when committing the order. Reject it before creating an order, reserving inventory or starting payment. Use a generic checkout error that reveals no client data.
+3. A match to an active client permits guest checkout. Keep `client_id` null. Never return saved addresses, overwrite the client record or link a guest order based on that match.
+4. Copy the supplied name, phone, governorate, city, address and optional notes to the order. For an authenticated order, use the selected owned address and preserve the same delivery fields as a snapshot.
+
+The guest restriction applies to the submitted phone number. It cannot identify a person using a different number.
 
 ## Decisions for review
 
-| Decision | Suggested starting point | Consequence |
+The following cases still need a business decision. The suggested behavior is provisional.
+
+| Case | Proposed handling | Why it matters |
 | --- | --- | --- |
-| Checkout | Allow guest checkout and optional accounts | A guest order stores its own contact and delivery details. Matching an email or phone alone never attaches a guest order to an existing account. |
-| Sign-in | Email and password with email OTP recovery | Require a normalized unique email for a registered customer. Phone remains a contact field. Confirm this before setting database uniqueness and nullability. |
-| Addresses | Multiple addresses and one default per customer | Selecting a new default replaces the previous one in one transaction. First address becomes the default. |
-| Dashboard access | List, view, create, edit and change status using separate permissions | Confirm which actions the business wants. Keep role grants deferred. |
-| Inactive accounts | Block sign-in and revoke client sessions | Preserve customer and order history. Decide guest checkout policy independently. |
+| Staff adds a client without login credentials | Require name and phone. Make email optional only for this case. | A registered account still requires a unique verified email. |
+| Someone registers with the phone of a contact already in the dashboard | Require an administrator to confirm the link. Then let the customer verify their email by OTP and set a password on the same record. Never grant access by matching a phone alone. | Preserves ownership of addresses and any linked orders without creating a duplicate. |
+| A deleted client's email or phone is reused | Reserve contact details for the original record and allow staff-assisted restoration. Keep any suspension effective until explicitly lifted. | Determines whether uniqueness includes deleted rows and how the guest block survives deletion. |
 
-## Proposed data
+## Proposed database design
 
-| Record | Fields | Rules |
+Start with one client row per persistent customer. Derive `hasAccount` from credential state instead of storing another status flag. A guest does not require a row in this table.
+
+| Table | Columns and constraints |
+| --- | --- |
+| `clients` | `id` primary key, `name`, normalized `phone` as a unique string, normalized `email` unique when present, nullable `password` hash, nullable `email_verified_at`, indexed `status` as an unsigned tiny integer, `created_at`, `updated_at`, `deleted_at` |
+| `client_addresses` | `id`, indexed `client_id` referencing `clients.id`, `governorate`, `city`, `address`, nullable `notes`, boolean `is_default`, timestamps |
+| `client_otp_challenges` | Challenge ID, purpose, target email, client reference where applicable, protected digest, expiry, failed attempts and send time. A registration challenge can exist before account creation. |
+| Future `orders` | Nullable `client_id` referencing a known customer, plus a delivery snapshot independent of the address book. Preserve orders when a client is soft-deleted. |
+
+Use a `ClientStatus` integer enum with `0` suspended and `1` active. A customer may sign in only with an active, non-deleted record, verified email and valid password. Store no placeholder passwords. Exclude secrets from serialization. Enforce uniqueness in the database and translate concurrent conflicts into field validation errors.
+
+**Design choices to confirm** — Treat governorate and city as text for the initial address form. Reference tables and shipping rates are outside this change. Use the existing password rule of at least eight characters with uppercase, lowercase and a digit. Confirm the contact-only email and soft-deletion policies below before finalizing the identity indexes.
+
+## Proposed API contract
+
+Use Laravel API resources, tiny controllers, Form Requests and Actions. Use a dedicated invokable controller for status changes, default selection and individual authentication operations. Follow the shared `ApiResponse` format and camelCase convention. Paths below are planned.
+
+### Dashboard clients
+
+Require an active authenticated staff session and server-side authorization for each operation.
+
+| Method | Path | Purpose |
 | --- | --- | --- |
-| Client | `id`, `name`, `phone`, `email`, `status` | Keep phone as a string. Normalize contact details consistently. Use an integer status with 0 inactive and 1 active. Credential fields depend on the sign-in decision. |
-| Client address | `id`, `clientId`, `recipientName`, `phone`, `city`, `area`, `addressLine`, `isDefault` | Confirm supported shipping locations before requiring an area. Derive ownership from the authenticated customer or an authorized dashboard route. |
-| Order delivery details | Recipient, contact number and delivery address at checkout | Save a snapshot during order creation. Changes to an address book affect future checkouts. |
+| GET | `/api/admin/clients` | Paginated directory with search and status filter |
+| POST | `/api/admin/clients` | Create a persistent client without creating login credentials |
+| GET | `/api/admin/clients/{client}` | Basic information for the first tab |
+| PUT | `/api/admin/clients/{client}` | Edit contact fields |
+| PATCH | `/api/admin/clients/{client}/status` | Set an explicit active or suspended status |
+| DELETE | `/api/admin/clients/{client}` | Soft-delete the client, revoke access and preserve history |
 
-Use camelCase at the API boundary and snake_case in MySQL. A client has no staff role, dashboard permission or staff recovery code. Do not store customer credentials or saved addresses in list responses.
+### Address book
 
-## Proposed dashboard API
+Use `/api/admin/clients/{client}/addresses` for staff and `/api/storefront/addresses` for the authenticated client. Always resolve addresses through the owner. Requests cannot reassign an address to a different client.
 
-| Method | Path | Behavior |
+| Method | Path relative to the address collection | Purpose |
 | --- | --- | --- |
-| GET | `/api/admin/clients` | Show name, phone, email and status. Allow partial search across the first three and exact status filtering. |
-| GET | `/api/admin/clients/{client}` | Show one customer and their saved delivery addresses. |
-| POST | `/api/admin/clients` | Create a customer record if dashboard creation is approved. |
-| PUT | `/api/admin/clients/{client}` | Edit allowed contact fields. Handle changes to a verified login identifier separately. |
-| PATCH | `/api/admin/clients/{client}/status` | Set an explicit target status and preserve history. |
+| GET | Collection | List this client's addresses |
+| POST | Collection | Add an address and apply the first-address rule |
+| PUT | `/{address}` | Edit delivery fields |
+| DELETE | `/{address}` | Remove an address and reassign the default when necessary |
+| PUT | `/{address}/default` | Make the selected address the default |
 
-Use Spatie Query Builder, group search conditions under the status filter, and paginate in the database. Start with the existing staff defaults of 20 results per page, a maximum of 100 and descending ID. Resolve access before loading detail records. Keep storefront actions in `routes/storefront.php`.
+### Storefront authentication
+
+Prefix these paths with `/api/storefront/auth`. Keep all credentials and verification challenges separate from dashboard staff.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/register` | Start registration and send the email verification OTP |
+| POST | `/verify-email` | Verify the challenge and finish registration |
+| POST | `/resend-otp` | Replace a pending challenge subject to its cooldown |
+| POST | `/login` | Authenticate with email and password |
+| POST | `/logout` | End the current customer session |
+| POST | `/forgot-password` | Request a password reset using email OTP |
+| POST | `/reset-password` | Verify and consume the recovery code while replacing the password |
+| PUT | `/password` | Verify the current password and change it |
+| GET | `/me` | Read the signed-in client's profile |
+| PUT | `/me` | Update the signed-in client's permitted profile fields |
 
 ## Delivery sequence
 
-1. Confirm account, contact and checkout rules. Finalize required fields, normalization, uniqueness and who can edit them.
-2. Build client storage, the dashboard list and detail. Check pagination, permissions and query counts on SQLite and MySQL.
-3. Implement approved writes, status transitions and address operations. Lock the parent client when changing the default address.
-4. Add the chosen storefront sign-in and recovery flow. Enforce customer ownership on each saved address and future order.
-5. Integrate the delivery snapshot and guest behavior during checkout. Keep order and payment work in their own phases.
+1. Finalize the identity decisions. Add client storage and dashboard listing, detail, creation, edits, status and soft deletion.
+2. Implement the address book, including concurrent default changes and ownership checks.
+3. Implement client registration, email OTP verification, login, recovery, logout and profile management. Expose customer address operations using the authenticated client.
+4. Integrate guest checkout and delivery snapshots with orders. Add the Orders tab when the order module is ready.
 
 ## Acceptance checks
 
-- [ ] A staff account and a customer can use the same email without sharing login, sessions or recovery codes.
-- [ ] An unauthorized employee cannot access customer records. A customer cannot read or edit another customer's address by changing an ID.
-- [ ] Searching a name, phone or email respects the selected status, including 0. Query count stays bounded when page size grows.
-- [ ] Concurrent changes to the default address leave exactly one default when addresses exist.
-- [ ] Changing a saved address leaves existing order delivery details unchanged.
-- [ ] If guest checkout is enabled, a guest cannot obtain account data or order history by entering someone else's contact details.
+These are planned tests. Run the applicable feature suite on SQLite and a disposable MySQL database. Exercise concurrency with independent connections on MySQL.
+
+### Client records and access
+
+- [ ] Staff can create a client without a password and add an address. The client cannot sign in or use password reset to obtain access.
+- [ ] A registered client requires unique normalized email and phone. Duplicate and simultaneous submissions cannot create two records.
+- [ ] A staff account and customer can share an email without sharing credentials, sessions, codes or permissions.
+- [ ] The list returns the four display fields and row ID. Name, email and phone searches respect the selected status, including 0. Query counts stay bounded.
+- [ ] Unauthorized staff cannot read or mutate clients. Updates cannot set credentials or override the dedicated status operation.
+- [ ] Suspension revokes access. Reactivation requires a new sign-in. Soft deletion removes the record from the directory while retaining historical orders.
+
+### Customer access and addresses
+
+- [ ] Unverified registrations cannot sign in. Test correct, expired, replaced, exhausted, cross-purpose and replayed codes. Concurrent use succeeds once.
+- [ ] The customer can read and edit their own profile. The dashboard profile remains read-only.
+- [ ] Test first, additional, switched, deleted and last addresses through both authorized entry points. Concurrent changes leave one default whenever addresses remain.
+- [ ] Changing an address ID or supplying another client's ID cannot expose or modify someone else's address.
+
+### Checkout and orders
+
+- [ ] A guest can order without email, credentials or notes. Reject missing name, phone or delivery address fields.
+- [ ] A suspended phone, including an equivalent formatted number, blocks checkout before order, stock or payment writes. Recheck if the status changed after checkout began.
+- [ ] Guest checkout creates no client. A contact match reveals no saved details and a later registration never auto-links guest orders.
+- [ ] Address edits, address deletion and client soft deletion leave previous order delivery details intact. The Orders tab uses explicit links only.
