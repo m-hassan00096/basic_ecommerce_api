@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | Dashboard authentication | `feature/admin-auth` | [PR #1](https://github.com/m-hassan00096/basic_ecommerce_api/pull/1) merged into `development` at `c76006d` |
 | Staff management | `0001-feature/user-management` | [PR #2](https://github.com/m-hassan00096/basic_ecommerce_api/pull/2) merged into `development` at `8a69d87` |
-| Clients and delivery addresses | `0002-feature/clients` | Based on `8a69d87`. Client requirements, proposed schema, routes and test cases recorded. Implementation pending. |
+| Clients and delivery addresses | `0002-feature/clients` | Based on `8a69d87`. Customer APIs and tests ready for review against `development`. |
 
 The next prefix is `0003-` as of this revision. Recheck branches and pull requests before using it. Follow the [branching strategy](../STANDARDS.md#8-git-branching-strategy). The pre-split snapshot is on `backup/pre-admin-auth-split-9b2c7dd`.
 
@@ -16,10 +16,10 @@ The next prefix is `0003-` as of this revision. Recheck branches and pull reques
 
 Build for one Next.js store, one React dashboard and one Laravel 12 backend. Use a single customer directory, catalog, inventory and order flow. Keep customer identity independent from staff access.
 
-Read the [client design](modules/CLIENTS.md) before implementation. The test results below cover the merged staff and authentication code. The planned client schema, routes and tests have not been implemented.
+Read the [client API contract](modules/CLIENTS.md#api-contract) before integrating either frontend. The branch contains three new migrations. Apply them with `php artisan migrate`. Confirm `PHONE_COUNTRY_CODE` for local input and configure SMTP. The role seeder leaves existing assignments alone.
 
 - A dashboard contact requires a name and unique phone. Email is optional and unique when supplied. Keep login capability independent of status. Verify ownership before converting a contact to an online account on the same client ID. Registered clients sign in with email and password only. Email OTP covers activation and recovery.
-- A guest supplies name, phone and delivery address. Notes are optional. A suspended phone blocks guest checkout. A permitted guest order has a null client reference and its own delivery details.
+- A guest supplies name, phone and delivery address. Notes are optional. The future checkout must call the suspended-phone check. A permitted guest order has a null client reference and its own delivery details.
 - The first tabs are Basic information and Addresses. The Orders tab follows the orders module. Saved addresses have governorate, city, detailed address, optional notes and one default when the book is non-empty.
 - Dashboard staff profiles remain read-only. Customers can edit their own profiles. Keep the two identities and their OTP challenges separate.
 
@@ -43,7 +43,7 @@ Read the [client design](modules/CLIENTS.md) before implementation. The test res
 ## Implemented and verified through PR #2
 
 - Laravel 12.77.0, Sanctum 4.5.0, Spatie Permission 6.25.0, Spatie Query Builder 6.4.4 and development-only Boost 2.11.1. Composer resolves dependencies for PHP 8.2.
-- Centralized API responses, camelCase pagination, exception rendering, localized English messages, separate admin and storefront route files, and a JSON health check. The storefront group is empty.
+- Centralized API responses, camelCase pagination, exception rendering, localized English messages, separate admin and storefront route files, and a JSON health check.
 - Staff schema, password hashing, status enum, unique email, optional avatar, database sessions and one role per model. Both Spatie tables have aliases. Repeated seeding preserves assignments and grants. No default staff user or business grants.
 - Dashboard login, read-only profile and logout use first-party Sanctum sessions. A disabled or unassigned user loses access on the next protected request. A password change preserves only the rotated current session. A reset requires a fresh login.
 - Forgot password, email OTP and password reset use one protected digest per account. SMTP runs outside the transaction after the response. Failures remove only the matching issuance.
@@ -69,9 +69,21 @@ Read the [client design](modules/CLIENTS.md) before implementation. The test res
 
 Boost MCP returned version-specific documentation and the staff schema. This Boost release did not expose Application Info. Use Artisan and Composer for the installed versions.
 
+## Client branch verification
+
+| Check | Result |
+| --- | --- |
+| Full suite on PHP 8.2.32 | 104 tests and 941 assertions passed on SQLite and again on disposable MySQL 8.4.13. The earlier staff baseline had 79 tests. |
+| Database | Fresh migration, two seeder runs and rollback passed. A temporary orders fixture verified protection for linked historical orders. The application does not create an orders table yet. |
+| HTTP and local SMTP | Two PHP processes used separate cookie sessions, a shared database cache and database sessions. Missing CSRF returned 419. Registration and recovery codes arrived at a loopback SMTP capture. |
+| Concurrent verification and recovery | Each simultaneous pair of submissions for one code returned 204 and 422. The password reset revoked both sessions. |
+| Concurrent addresses | Two first-address writes returned 201. Six pairs of simultaneous default changes left exactly one selected address each time. |
+| Customer directory | Query count stayed bounded for one and twenty returned clients. Grouped search respected status 0. |
+| Future checkout | The eligibility service rejects equivalent formats of a suspended phone. The transaction, order snapshots, stock and payment integration remain open. |
+
 ## Next work
 
-1. Resolve [reuse after soft deletion](modules/CLIENTS.md#decisions-for-review) before finalizing the uniqueness constraints. Reserving the identifiers and restoring the original record is a recommendation pending approval. Then start dashboard client management on the existing branch. Follow the [delivery sequence](modules/CLIENTS.md#delivery-sequence).
+1. Review `0002-feature/clients` against `development`. After integration, plan categories on the next numbered branch. Retain the [checkout contract](modules/CLIENTS.md#guest-checkout) for the orders phase.
 2. Keep the staff permission matrix deferred until the business grants are confirmed. Preserve existing assignments.
 3. Verify the React integration and avatar storage link, then check domain and cookie settings for the dashboard and store.
 4. Configure the chosen SMTP provider and test delivery in the deployed environment. Live delivery and deployment remain open.

@@ -12,6 +12,24 @@ class AppServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        RateLimiter::for('client-login', fn (Request $request): array => [
+            Limit::perMinute(30)->by('ip:'.$request->ip()),
+            Limit::perMinute(5)->by('login:'.$this->emailKey($request).'|'.$request->ip()),
+        ]);
+
+        RateLimiter::for('client-code', fn (Request $request): array => [
+            Limit::perMinute(20)->by('ip:'.$request->ip()),
+            Limit::perHour(6)->by('hour:'.$this->emailKey($request)),
+        ]);
+
+        RateLimiter::for('client-verify', fn (Request $request): array => [
+            Limit::perMinute(30)->by('ip:'.$request->ip()),
+            Limit::perMinutes(15, 10)->by('email:'.$this->emailKey($request)),
+        ]);
+
+        RateLimiter::for('client-settings', fn (Request $request): Limit => Limit::perMinute(5)->by('client:'.$request->user()->getAuthIdentifier())
+        );
+
         RateLimiter::for('staff-login', fn (Request $request): array => [
             Limit::perMinute(30)->by('ip:'.$request->ip()),
             Limit::perMinute(5)->by('login:'.$this->emailKey($request).'|'.$request->ip()),

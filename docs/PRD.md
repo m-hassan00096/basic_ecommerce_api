@@ -1,6 +1,6 @@
 # Basic E-commerce API · Product requirements
 
-**Current work — Client requirements and API design**
+**Current work — Clients and addresses under review**
 
 **State** — The Laravel foundation, dashboard authentication and staff management have merged into `development`. Role grants, live mail delivery and React integration remain open. See the [handoff](HANDOFF.md) for verification and outstanding work.
 
@@ -11,7 +11,7 @@ One online store uses Next.js, a React dashboard and a Laravel 12 monolith backe
 | Phase | Outcome | Status |
 | --- | --- | --- |
 | 1. Staff | Authentication, read-only profile and staff management | API merged into `development` |
-| 2. [Clients and addresses](modules/CLIENTS.md) | Business rules recorded, implementation pending | Design on `0002-feature/clients` |
+| 2. [Clients and addresses](modules/CLIENTS.md) | Contact management, addresses, customer sessions and email OTP | Backend under review on `0002-feature/clients` |
 | 3. Categories | Organize the product catalog | Proposed |
 | 4. Products and variants | Products, options, SKUs, prices and stock | Proposed |
 | 5. Cart and checkout | Validate quantities, delivery options and totals | Proposed |
@@ -20,11 +20,11 @@ One online store uses Next.js, a React dashboard and a Laravel 12 monolith backe
 
 ## Phase 2 · Clients and addresses
 
-[Client requirements, proposed data model and API contract](modules/CLIENTS.md)
+[Client requirements, data model and API contract](modules/CLIENTS.md)
 
 | ID | Approved business behavior |
 | --- | --- |
-| CLIENT-01 | Staff can create a contact with a name and unique phone. Email is optional and unique when supplied. No credentials are required. Authorized administrators can edit, suspend, reactivate and soft-delete clients while preserving orders. |
+| CLIENT-01 | Staff can create a contact with a name and unique phone. Email is optional and unique when supplied. No credentials are required. Authorized administrators can edit, suspend, reactivate and soft-delete active clients who have no linked orders. Keep identifiers unique for active and suspended clients. An eligible deletion releases the phone and email for a new identity. |
 | CLIENT-02 | The directory displays name, phone, email and status. Group partial search on name, phone and email under the exact status filter. |
 | CLIENT-03 | Show basic details and addresses on separate tabs. Add the Orders tab in the orders phase. |
 | CLIENT-04 | A registered client has a name, unique phone, unique email, password and status. Verify registration with an email OTP. Use email as the sole login identifier with a password. Use an email OTP for recovery. Support logout, password change and viewing and editing the client profile. |
@@ -33,7 +33,7 @@ One online store uses Next.js, a React dashboard and a Laravel 12 monolith backe
 | CHECKOUT-01 | Allow guest checkout with name, phone and delivery address. Notes are optional. Save a delivery snapshot with a null client reference. Do not create an account or match guest orders to a later registration. |
 | CHECKOUT-02 | Block guest checkout for a suspended client's normalized phone. A phone match must never disclose account data. |
 
-The [remaining identity decision](modules/CLIENTS.md#decisions-for-review) concerns whether soft-deleted records reserve the phone and email. Delivery snapshots, guest checkout and order history are scheduled for the corresponding later phases.
+The [deletion rules](modules/CLIENTS.md#deletion-and-reuse) distinguish suspension, protected order history and eligible deletion. The guest phone eligibility service is available for checkout integration. Delivery snapshots, guest checkout and order history are scheduled for the corresponding later phases.
 
 ## Phase 1
 
