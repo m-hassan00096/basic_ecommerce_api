@@ -1,12 +1,43 @@
 # Basic E-commerce API · Product requirements
 
-**Phase 1 — Dashboard access and staff management**
+**Current work — Clients and addresses under review**
 
-**State** — Phase 1 requirements and endpoint contracts are approved. Role grants remain deferred. The foundation and dashboard authentication are integrated into `development`. The six staff management endpoints are implemented on `0001-feature/user-management` for review. See the [handoff](HANDOFF.md) for outstanding work.
+**State** — The Laravel foundation, dashboard authentication and staff management have merged into `development`. Role grants, live mail delivery and React integration remain open. See the [handoff](HANDOFF.md) for verification and outstanding work.
 
-One business sells the same catalog through two Next.js storefronts. A single React dashboard manages the business through a Laravel 12 monolith backed by MySQL. Dashboard staff use `users`. Storefront customers use `clients`.
+One online store uses Next.js, a React dashboard and a Laravel 12 monolith backed by MySQL. Dashboard staff use `users`. Customers use `clients`. The current plan has one catalog, one inventory and one order flow.
 
-## Scope and decisions
+## Delivery plan
+
+| Phase | Outcome | Status |
+| --- | --- | --- |
+| 1. Staff | Authentication, read-only profile and staff management | API merged into `development` |
+| 2. [Clients and addresses](modules/CLIENTS.md) | Contact management, addresses, customer sessions and email OTP | Backend under review on `0002-feature/clients` |
+| 3. Categories | Organize the product catalog | Proposed |
+| 4. Products and variants | Products, options, SKUs, prices and stock | Proposed |
+| 5. Cart and checkout | Validate quantities, delivery options and totals | Proposed |
+| 6. Orders | Save delivery snapshots, manage status and prevent duplicate orders | Proposed |
+| 7. Online payment | Provider integration, payment confirmation and duplicate callback handling | Proposed |
+
+## Phase 2 · Clients and addresses
+
+[Client requirements, data model and API contract](modules/CLIENTS.md)
+
+| ID | Approved business behavior |
+| --- | --- |
+| CLIENT-01 | Staff can create a contact with a name and unique phone. Email is optional and unique when supplied. No credentials are required. Authorized administrators can edit, suspend, reactivate and soft-delete active clients who have no linked orders. Keep identifiers unique for active and suspended clients. An eligible deletion releases the phone and email for a new identity. |
+| CLIENT-02 | The directory displays name, phone, email and status. Group partial search on name, phone and email under the exact status filter. |
+| CLIENT-03 | Show basic details and addresses on separate tabs. Add the Orders tab in the orders phase. |
+| CLIENT-04 | A registered client has a name, unique phone, unique email, password and status. Verify registration with an email OTP. Use email as the sole login identifier with a password. Use an email OTP for recovery. Support logout, password change and viewing and editing the client profile. |
+| CLIENT-05 | Staff and the signed-in owner can manage addresses. Store governorate, city, address, optional notes and default selection. Make the first address the default and automatically replace a deleted default if any addresses remain. |
+| CLIENT-06 | Verify ownership before enabling an online account on an existing contact. Keep the same client ID. Never grant access by matching a phone alone. |
+| CHECKOUT-01 | Allow guest checkout with name, phone and delivery address. Notes are optional. Save a delivery snapshot with a null client reference. Do not create an account or match guest orders to a later registration. |
+| CHECKOUT-02 | Block guest checkout for a suspended client's normalized phone. A phone match must never disclose account data. |
+
+The [deletion rules](modules/CLIENTS.md#deletion-and-reuse) distinguish suspension, protected order history and eligible deletion. The guest phone eligibility service is available for checkout integration. Delivery snapshots, guest checkout and order history are scheduled for the corresponding later phases.
+
+## Phase 1
+
+### Scope and decisions
 
 | ID | Confirmed requirement | Detailed design |
 | --- | --- | --- |
@@ -20,14 +51,14 @@ One business sells the same catalog through two Next.js storefronts. A single Re
 | ROLE-01 | Use only `admin` and `employee`. Each staff member has one role. Role and permission names drive logic. Store a separate `alias_name` for each display label. | [Roles and permissions](modules/ROLES_PERMISSIONS.md) |
 | ROLE-02 | Seed roles, permissions and their assignments. Defer management screens and APIs for roles and permissions. | [Seeder contract](modules/ROLES_PERMISSIONS.md#seeder-contract) |
 
-## User journeys
+### User journeys
 
 1. An authorized operator creates a staff member and selects a seeded role. A failed role assignment leaves no partial user.
 2. The operator filters staff by role and status and searches within those results. Selecting a row opens the details. Authorized operators edit users from this screen.
 3. The operator disables an account. The record stays visible in the inactive list and access ends. Reactivation permits a fresh login.
 4. A staff member requests a recovery code by email and uses it once to set a new password. An expired or reused code cannot change credentials.
 
-## Approved operating rules
+### Approved operating rules
 
 | Topic | Decision |
 | --- | --- |
@@ -39,7 +70,7 @@ One business sells the same catalog through two Next.js storefronts. A single Re
 
 **Deferred** — The role-to-permission matrix, including employee access, will be defined later. No grants are implied by the endpoint list.
 
-## Delivery checklist
+### Delivery checklist
 
 - [x] Establish [backend standards](../STANDARDS.md) for Laravel 12 and Laravel Boost.
 - [x] Record the three module specifications, schema, API contracts and acceptance scenarios.
@@ -52,5 +83,3 @@ One business sells the same catalog through two Next.js storefronts. A single Re
 - [x] Add the user management APIs and the read-only role selector.
 - [ ] Confirm the permission matrix before enabling staff management for real users.
 - [ ] Verify end-to-end behavior with the React dashboard.
-
-Later phases cover clients, addresses, categories, products and variants, shared inventory, checkout, shipping, orders and online payment. Each needs its own business review. See the [handoff](HANDOFF.md) for the current stopping point.

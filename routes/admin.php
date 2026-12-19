@@ -6,9 +6,14 @@ use App\Http\Controllers\Admin\Auth\LoginController;
 use App\Http\Controllers\Admin\Auth\LogoutController;
 use App\Http\Controllers\Admin\Auth\ProfileController;
 use App\Http\Controllers\Admin\Auth\ResetPasswordController;
+use App\Http\Controllers\Admin\ClientController;
+use App\Http\Controllers\Admin\InviteClientController;
 use App\Http\Controllers\Admin\RoleController;
+use App\Http\Controllers\Admin\UpdateClientStatusController;
 use App\Http\Controllers\Admin\UpdateUserStatusController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\ClientAddressController;
+use App\Http\Controllers\SetDefaultAddressController;
 use App\Http\Middleware\EnsureActiveStaff;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Middleware\PermissionMiddleware;
@@ -38,4 +43,22 @@ Route::middleware(['auth:sanctum', EnsureActiveStaff::class])->group(function ()
     Route::put('users/{user}', [UserController::class, 'update'])->middleware('can:update_users')->name('users.update');
     Route::patch('users/{user}/status', UpdateUserStatusController::class)
         ->middleware('can:change_user_status')->name('users.status');
+
+    Route::apiResource('clients', ClientController::class)->only(['index', 'show', 'store', 'destroy'])
+        ->middlewareFor(['index', 'show'], 'can:view_clients')
+        ->middlewareFor('store', 'can:create_clients')
+        ->middlewareFor('destroy', 'can:delete_clients');
+    Route::put('clients/{client}', [ClientController::class, 'update'])->middleware('can:update_clients')->name('clients.update');
+    Route::patch('clients/{client}/status', UpdateClientStatusController::class)
+        ->middleware('can:change_client_status')->name('clients.status');
+    Route::post('clients/{client}/activation', InviteClientController::class)
+        ->middleware(['can:activate_client_accounts', 'throttle:client-code'])->name('clients.activation');
+
+    Route::apiResource('clients.addresses', ClientAddressController::class)->only(['index', 'store', 'destroy'])
+        ->middlewareFor('index', 'can:view_clients')
+        ->middlewareFor(['store', 'destroy'], 'can:manage_client_addresses');
+    Route::put('clients/{client}/addresses/{address}', [ClientAddressController::class, 'update'])
+        ->middleware('can:manage_client_addresses')->name('clients.addresses.update');
+    Route::put('clients/{client}/addresses/{address}/default', SetDefaultAddressController::class)
+        ->middleware('can:manage_client_addresses')->name('clients.addresses.default');
 });

@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Admin\Auth;
 
-use App\Http\Requests\Admin\ValidatesNewPassword;
+use App\Http\Requests\ValidatesNewPassword;
 
 final class ResetPasswordRequest extends StaffEmailRequest
 {

@@ -3,7 +3,7 @@
 namespace App\Http\Requests\Admin\Users;
 
 use App\Enums\UserStatus;
-use App\Http\Requests\Admin\ValidatesNewPassword;
+use App\Http\Requests\ValidatesNewPassword;
 use Illuminate\Validation\Rule;
 
 final class StoreUserRequest extends UserFormRequest
