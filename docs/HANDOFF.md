@@ -18,7 +18,11 @@ The next prefix is `0005-` as of this revision. Recheck branches and pull reques
 
 Build for one Next.js store, one React dashboard and one Laravel 12 backend. Use a single customer directory, catalog, inventory and order flow. Keep customer identity independent from staff access.
 
-Start with the [products discussion](modules/PRODUCTS.md). Confirm pricing, variant, inventory and media decisions before implementing the product API. The [category API](modules/CATEGORIES.md) has merged into `development`. Apply the category migration with `php artisan migrate` and configure the public storage link for optional images. Ten dashboard routes require explicit operation permissions. Two storefront routes return visible categories by list or slug. The role seeder is unchanged.
+Start with the [products discussion](modules/PRODUCTS.md). The owner approved unique product names, dynamic options, one default variant for simple products, optional inventory tracking, no overselling, visible sellouts, low-stock thresholds and variant images. Brands have `name` and `is_active`. A product can have no brand. Preserve purchased products and variants. Warn on deletion when stock remains. Discounts are deferred.
+
+Review [stock and availability](modules/PRODUCTS.md#inventory-and-availability), [variant identity and pricing](modules/PRODUCTS.md#variant-identity-and-pricing) and [brand and upload defaults](modules/PRODUCTS.md#brands-and-other-defaults) before implementation. The proposed tracking fields, price inheritance, SKU generation, brand lifecycle and specific upload limits are still open.
+
+The [category API](modules/CATEGORIES.md) has merged into `development`. Apply the category migration with `php artisan migrate` and configure the public storage link for optional images. Ten dashboard routes require explicit operation permissions. Two storefront routes return visible categories by list or slug. The role seeder is unchanged.
 
 Product classification is optional. Accept no selection, a root alone, or a root with one of its children. The [revised integration contract](modules/CATEGORIES.md#product-integration-contract) supersedes the earlier mandatory pair. The merged `CategoryUsage` service and `CategoryProductsTest` fixture still expect a child. Adapt both during implementation. An active assignment must prevent deactivation of every affected level. Inactive assignments still prevent hard deletion.
 

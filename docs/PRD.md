@@ -1,6 +1,6 @@
 # Basic E-commerce API · Product requirements
 
-**Current work — Products and variants discussion**
+**Current work — Products, variants and brands discussion**
 
 **State** — The Laravel foundation, dashboard authentication, staff management, clients and categories have merged into `development`. Role grants, live mail delivery and React integration remain open. See the [handoff](HANDOFF.md) for verification and outstanding work.
 
@@ -13,7 +13,7 @@ One online store uses Next.js, a React dashboard and a Laravel 12 monolith backe
 | 1. Staff | Authentication, read-only profile and staff management | API merged into `development` |
 | 2. [Clients and addresses](modules/CLIENTS.md) | Contact management, addresses, customer sessions and email OTP | API merged into `development` |
 | 3. [Categories](modules/CATEGORIES.md) | Manage root categories and subcategories in the dashboard | API merged into `development` |
-| 4. [Products and variants](modules/PRODUCTS.md) | Product data, media, pricing and inventory | Discussion on `0004-feature/products-and-variants` |
+| 4. [Products and variants](modules/PRODUCTS.md) | Product data, brands, media, pricing and inventory | Discussion on `0004-feature/products-and-variants` |
 | 5. Cart and checkout | Validate quantities, delivery options and totals | Proposed |
 | 6. Orders | Save delivery snapshots, manage status and prevent duplicate orders | Proposed |
 | 7. Online payment | Provider integration, payment confirmation and duplicate callback handling | Proposed |
@@ -22,12 +22,16 @@ One online store uses Next.js, a React dashboard and a Laravel 12 monolith backe
 
 | ID | Confirmed requirements |
 | --- | --- |
-| PROD-01 | A product has a name, slug, active flag and selling price. Cost is optional. |
+| PROD-01 | Require a unique product name, slug, active flag and selling price. Cost is optional. Include `description` and `short_description`. |
 | PROD-02 | Whenever a cost is present, the selling price must be strictly greater than cost. Equality is invalid. |
-| PROD-03 | Support multiple images with exactly one primary image and an optional video. Enforce format and size limits. Values are under discussion. |
+| PROD-03 | Support multiple images, exactly one primary image and an optional video. A selected variant can display its own image. Upload limits remain under discussion. |
 | PROD-04 | Allow no category, one root, or one root and one of its children. Reject a child alone or a mismatched pair. |
+| PROD-05 | Simple products have one internal default variant. Support dynamic options for variable products. Use the variant ID as the sellable identity. |
+| PROD-06 | Allow untracked inventory at creation. For tracked items, prohibit overselling, show Out of stock on depletion and support a low-stock threshold. |
+| PROD-07 | Preserve products and variants referenced by orders. Permit deactivation. Allow deletion when the product has no orders and warn if stock remains. |
+| BRAND-01 | Add a Brands module with `name` and `is_active`. Product membership is optional through `brand_id`. |
 
-See [the product discussion](modules/PRODUCTS.md) for implementation options and questions. The product module has no migration, routes or permission grants yet.
+Discounts are deferred. See [product decisions still to discuss](modules/PRODUCTS.md#decisions-to-discuss). This phase has no application code, migrations, routes or permission grants yet.
 
 ## Phase 3 · Categories
 
