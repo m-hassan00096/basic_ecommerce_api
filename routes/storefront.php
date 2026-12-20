@@ -12,8 +12,12 @@ use App\Http\Controllers\Storefront\Auth\RegisterController;
 use App\Http\Controllers\Storefront\Auth\ResendOtpController;
 use App\Http\Controllers\Storefront\Auth\ResetPasswordController;
 use App\Http\Controllers\Storefront\Auth\VerifyEmailController;
+use App\Http\Controllers\Storefront\CategoryController;
 use App\Http\Middleware\EnsureClientSession;
 use Illuminate\Support\Facades\Route;
+
+Route::get('categories', [CategoryController::class, 'index'])->name('categories.index');
+Route::get('categories/{slug}', [CategoryController::class, 'show'])->name('categories.show');
 
 Route::prefix('auth')->name('auth.')->group(function (): void {
     Route::post('register', RegisterController::class)->middleware('throttle:client-code')->name('register');

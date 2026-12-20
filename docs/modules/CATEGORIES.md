@@ -2,43 +2,58 @@
 
 [Product requirements](../PRD.md) · [Development handoff](../HANDOFF.md) · [Backend standards](../../STANDARDS.md)
 
-**Discussion draft · 20 December 2026**
+**20 December 2026 · API review on `0003-feature/categories`**
 
-Branch `0003-feature/categories` starts at the merge of [client PR #3](https://github.com/m-hassan00096/basic_ecommerce_api/pull/3) into `development`. This document records scope and open questions. It introduces no migrations, application code or permission grants.
+The category API manages a two-level catalog. A product must have exactly one root category and one subcategory under it. Staff select the root first, then a child from that root. The product and order modules are future work. The API already checks category dependencies against the agreed product schema when that table is present.
 
-## Confirmed requirements
+## Business rules
 
-- The dashboard manages root categories and subcategories. Each has a name, description, parent reference, image and active flag.
-- The directory shows expandable root rows with their subcategories underneath. A search matches names at both levels. A matching child appears under its own parent even when the parent name does not match.
-- Creating a root can include an array of subcategories. Updating a root edits its fields only.
-- Subcategories have their own list, detail, create, update and delete operations.
+| Operation | Rule |
+| --- | --- |
+| Create a root | Accept a root by itself or with an array of children. One failed entry rolls back the entire request and removes newly uploaded images. |
+| Edit a root | Change only root fields. Reject a submitted child array, including an empty one. |
+| Edit a subcategory | Use its own endpoint. A move to a different root preserves its ID, slug and product links. Check the destination for name conflicts. |
+| Disable a subcategory | Reject the operation if it has even one active product. Inactive products permit deactivation. |
+| Disable a root | Check active products across **all** its children. One active product blocks deactivation. If allowed, hide the branch and retain each child’s original flag. |
+| Reactivate a root | Only previously active children become visible again. |
+| Move a subcategory to an inactive root | Reject the move if the subcategory has active products. Moving to an active root is allowed if the name is available. |
+| Delete a subcategory | Hard-delete only when no product is assigned, even an inactive product or a product without orders. |
+| Delete a root | Hard-delete only when it has no children, including inactive children, and no products. Never cascade to children, products or orders. |
 
-## Proposed API and data model
+A product’s order history does not change the deletion rule. Move all products first. After reassignment, an empty classification may be removed. When orders are implemented, persist the purchased item name, variant, quantity and price at checkout. If reporting needs the original category, save that attribution at purchase as well.
 
-Use one `categories` table with an ID and timestamps. A root has a null `parent_id`. A subcategory references an existing root. Enforce two levels, prevent self-references and use a restrictive foreign key. The following defaults are open for review.
+## Data and field mapping
 
-| Database | API | Proposed rule |
+One `categories` table stores roots and children. Each record has a primary key and timestamps. A nullable self-reference links a child to a root. No third level, translation table, manual sorting field or product/category pivot is included.
+
+| Database | API | Rules |
 | --- | --- | --- |
-| `name` | `name` | Required. Trim whitespace. Root names must be unique among roots. Child names must be unique within the same parent. |
-| `description` | `description` | Optional text |
-| `parent_id` | `parentId` | Derive the parent from the route or the root created in the same request. |
-| `image` | `image` | Optional file for either level. Store a path and return a public URL as `imageUrl`. |
-| `is_active` | `isActive` | Boolean, default true. Retain each child's setting when the parent changes. |
+| `name` | `name` | Required for POST and PUT. Up to 150 characters, trimmed. Root names must be unique among roots. The same child name can appear under different parents. |
+| `description` | `description` | Optional single-language text, up to 10,000 characters. Send null to clear. |
+| `parent_id` | `parentId` | Null on roots. Derived from the route or nested creation. Only a child PUT may specify a new root ID. |
+| `image` | `image` on input and `imageUrl` on output | Optional PNG, JPG, JPEG or WebP up to 5 MiB per file. The public URL is null if no image exists. |
+| `is_active` | `isActive` | Boolean, defaults to true. The storefront requires both ancestor and child to be active. |
+| `slug` | `slug` | Generated from the name, globally unique, Arabic letters preserved. Collisions use numeric suffixes. Renaming or moving does not break a URL. |
 
-### Dashboard operations
+The generated `sibling_group` groups all roots together and each set of children by parent. Its unique index with `name_key` enforces sibling uniqueness under concurrent writes. These fields stay internal. The self-reference prevents orphaned rows. Root-only resolution, scoped child lookups and write-time validation enforce the two levels.
 
-Prefix the candidate routes below with `/api/admin`. Keep the usual staff authentication and per-operation Spatie permission checks. Role grants remain deferred.
+## Dashboard API
 
-| Resource | Collection | Item | Methods |
+Use a first-party active staff session and the appropriate Spatie permission. The same permission covers the operation on either level. The role seeder does not grant new permissions automatically.
+
+| Method | Root path under `/api/admin` | Child path under `/api/admin` | Permission |
 | --- | --- | --- | --- |
-| Root | `/categories` | `/categories/{category}` | GET index, POST store, GET show, PUT update, DELETE destroy |
-| Child | `/categories/{category}/subcategories` | `/categories/{category}/subcategories/{subcategory}` | GET index, POST store, GET show, PUT update, DELETE destroy |
+| GET | `/categories` | `/categories/{category}/subcategories` | `view_categories` |
+| GET | `/categories/{category}` | `/categories/{category}/subcategories/{subcategory}` | `view_categories` |
+| POST | `/categories` | `/categories/{category}/subcategories` | `create_categories` |
+| PUT | `/categories/{category}` | `/categories/{category}/subcategories/{subcategory}` | `update_categories` |
+| DELETE | `/categories/{category}` | `/categories/{category}/subcategories/{subcategory}` | `delete_categories` |
 
-Resolve a nested ID through the selected parent. Return 404 for a child under another parent. Keep the resource controllers tiny. Use Form Requests for validation, Actions for writes and Resources for responses.
+Use integer IDs for dashboard routes. A child used as a root, a third level or a child accessed through a different parent returns 404. A write with malformed input or duplicate names returns 422. Creation returns 201, reads and edits return 200, and successful deletion returns 204.
 
-### Create and edit
+### Create a branch
 
-An example of a root creation request without images follows.
+`POST /api/admin/categories`
 
 ```json
 {
@@ -51,61 +66,71 @@ An example of a root creation request without images follows.
 }
 ```
 
-- Allow a root with no children. Validate every nested entry and write the whole request in one transaction. On failure, remove any newly uploaded files. Use multipart fields such as `subcategories[0][image]` for uploads.
-- Reject `subcategories` on a root PUT with a field error. No update should replace or delete children implicitly.
-- Use the child routes for subsequent changes. A move between parents needs an explicit decision and must preserve product links.
+For uploads, use multipart fields such as `image`, `subcategories[0][name]` and `subcategories[0][image]`. On edits with files, send multipart POST with `_method=PUT`. Omitted optional fields retain their stored values. Send `image: null` in JSON to remove an image. Replacement and deletion clean up old files after commit.
+
+### Move a subcategory
+
+To move child 8 from root 2 to root 5, submit `PUT /api/admin/categories/2/subcategories/8`.
+
+```json
+{
+  "name": "قمصان",
+  "parentId": 5
+}
+```
+
+After success, access the same ID under `/api/admin/categories/5/subcategories/8`. Omit `parentId` for edits that stay within the current parent.
 
 ### Directory and search
 
-Use Spatie Query Builder with `filter[search]`. Group the root-name and matching-child conditions together. Paginate roots in SQL before loading children, eager-load the children and keep a stable order. The total counts distinct roots. Reuse the directory default of 20 roots per page and maximum of 100.
+Use `GET /api/admin/categories?filter[search]=قمصان&page=1&perPage=20`. Spatie Query Builder searches names on both levels. Pagination counts roots in SQL with a default of 20 and maximum of 100. The dashboard can render one accordion per root using `data[].subcategories`. It can automatically expand matching rows while searching. The dashboard includes inactive entries.
 
-| Search in the example above | Proposed result in the dashboard |
+| Search | Dashboard result using the creation example |
 | --- | --- |
 | Empty | One expandable row for ملابس with both children |
-| ملابس | The matching root with both children |
-| قمصان | Expand ملابس with قمصان only |
-| No matching name | Empty result and total 0 |
+| ملابس | The matching root with all its children |
+| قمصان | The root ملابس with only قمصان |
+| No matching name | Empty list and total 0 |
 
-When both levels match, show the root once with all its children. The dashboard can show inactive entries. For the storefront, a child is visible only when both flags are true. Disabling the parent hides the branch without changing saved child flags or product availability.
+If both levels match, the root appears once with all its children. The child index searches only the selected parent’s children. Sorting is deterministic. No manual position input is accepted.
 
-## Proposed deletion rules
+### Conflicts
 
-**Default recommendation** — Allow deletion only after all direct product assignments and all child categories have been removed or moved. Never cascade deletion to products, orders or children.
+Blocked changes return HTTP 409. Here is an example of a rejected deactivation.
 
-| Current state | Recommended action | What staff can do |
-| --- | --- | --- |
-| No children and no assigned products | Allow deletion and return 204 | Use deactivation instead for a temporary change. |
-| Assigned products without orders | Block deletion | Move the products first, or remove this assignment if another valid assignment remains. |
-| Assigned products with orders | Apply the same rule | Reassign the products. Their historical orders stay intact. |
-| Parent with children, including inactive children | Block deletion even if there are no direct products | Move the children or explicitly delete eligible children first. |
-| Products and children together | Report both blockers together | Resolve both, then retry. |
-| All assignments removed but older orders exist | Allow deletion if the branch is empty | Preserve the original order lines. |
+```json
+{
+  "success": false,
+  "message": "Move or deactivate the active products before hiding this category or moving it to an inactive parent.",
+  "errors": { "activeProductsCount": 1 }
+}
+```
 
-A historical purchase should never prevent future catalog reorganization. When implementing orders, persist the purchased item name, variant, quantity and price at checkout. If sales reports need the original category, capture the category attribution at purchase as well. Avoid deriving historical reports solely from the current catalog.
+For deletion, `errors.productsCount` includes active and inactive products in the selected branch. `errors.subcategoriesCount` includes inactive children. Show both counts so staff know what must be moved.
 
-For a blocked operation, propose `409 Conflict` with a localized reason and both direct counts (`productsCount` and `subcategoriesCount`). Recheck under a transaction before deletion. Product attachment and child creation should coordinate with the same parent lock and database constraints. Validate product and order integration once those modules exist.
+## Storefront API
+
+- `GET /api/storefront/categories` returns active roots with active children. Search uses the same matching rules, excluding hidden entries from both matching and display.
+- `GET /api/storefront/categories/{slug}` resolves an active root or child. A child under an inactive root returns 404 even if the child’s own flag is true. URL-encode Arabic slugs in HTTP requests.
+
+## Product integration contract
+
+1. Require `categoryId` and `subcategoryId` in the future product form. Reset the child selection when the root changes. A root-only selection is invalid.
+2. Within the product write transaction call `CategoryUsage::lockForProduct($categoryId, $subcategoryId, $active)` before assignment, reassignment or activation. A missing or mismatched pair raises 422. An active product under either inactive level raises 409.
+3. Store the returned child ID once in a required `products.subcategory_id` foreign key to `categories.id`. Derive the root through `parent_id`. This keeps product links correct when a branch moves. Use `products.is_active` for availability and index both fields together. Restrict deletion of referenced rows.
+4. Lock the root first, then the child. A move locks both roots in ID order before the child. This coordinates product writes with deactivation, moves and deletion. Replace the temporary test schema with product factories when the products migration lands.
+
+## Verification
+
+- [x] Role restrictions, scoped CRUD, atomic nested creation, image validation and cleanup.
+- [x] Root, child and mixed matches, bounded query counts, storefront visibility, Arabic slugs and stable URLs after moves.
+- [x] Empty-only deletion and active-product guards at both levels, verified using a disposable products table.
+- [x] Independent MySQL sessions raced active product assignment against category deactivation, attachment against deletion and identical child names under different parents.
+- [ ] Integrate product forms and writes, verify real order history and exercise the React accordion and Next.js pages.
 
 ## Platform references
 
-Reviewed on 20 December 2026. These examples inform the discussion. Our business rules remain open.
+Reviewed on 20 December 2026. These examples informed the discussion. The rules above define this store’s behavior.
 
 - Shopify separates its [standard product taxonomy](https://help.shopify.com/en/manual/products/details/product-category) from merchant-defined collections. [Deleting a collection](https://shopify.dev/docs/api/admin-graphql/latest/mutations/collectionDelete) retains its products. Shopify removes the [collection links](https://help.shopify.com/en/manual/products/collections/create-collection) from menus. Its [nested navigation](https://help.shopify.com/en/manual/online-store/menus-and-links/drop-down-menus) describes menu entries. It does not establish a parent-category cascade rule. The [order line item](https://shopify.dev/docs/api/admin-graphql/latest/objects/LineItem) records the product and variant titles at purchase.
 - Salla documents [two category levels, multiple assignments and visibility controls](https://help.salla.sa/article/إدارة-تصنيفات-المنتجات/ghxuwuy7ivin8wyath9w22ch). A product may belong to up to 15 categories. The help page and [delete endpoint](https://docs.salla.dev/categories/delete) do not specify how a parent deletion affects children, products or past orders. No cascade or restriction can be inferred from those pages.
-
-## Decisions to confirm
-
-1. **Deletion** — Approve the empty-only rule above? Should an eligible deletion be permanent or recoverable? The simpler option is permanent removal of empty records and deactivation for temporary hiding.
-2. **Product assignment** — One classification per product or several? For a simple launch, start with one direct assignment to a root or a child. Include child products when browsing the parent. If several assignments are needed, use a unique product/category pair and deduplicate parent results.
-3. **Visibility** — Should disabling a root hide the entire branch while preserving child settings? Should products still be available through other paths such as search?
-4. **Search** — On a child-only match, show only matching children or all siblings? The example above shows only matches.
-5. **Moves and names** — Can staff move a child to another root? Should a repeated child name be allowed under different parents? Proposed defaults are yes to both, with collision checks at the destination.
-6. **Content** — Is a single name and description sufficient? Are description and image optional at both levels? Suggested image limits match avatars at 5 MiB for PNG, JPEG, JPG and WebP. Confirm whether manual display order is needed.
-
-## Acceptance scenarios for implementation
-
-- [ ] Creating one root with multiple children is atomic. Invalid entries, duplicate siblings and file failures leave no partial branch or abandoned uploads.
-- [ ] Root updates leave children intact. Cross-parent reads and writes fail. Self-parenting and grandchildren are rejected.
-- [ ] Root and child name matches return distinct paginated roots with the approved child subset. Query counts stay bounded.
-- [ ] A deactivation and reactivation round trip respects the agreed visibility rule.
-- [ ] Deletion respects both dependency counts, including inactive children. New concurrent assignments cannot create orphans.
-- [ ] In the product and order phases, verify that reclassification preserves historical order details and totals.

@@ -1,6 +1,6 @@
 # Basic E-commerce API · Product requirements
 
-**Current work — Category requirements and open decisions**
+**Current work — Category API review**
 
 **State** — The Laravel foundation, dashboard authentication, staff management and client APIs have merged into `development`. Role grants, live mail delivery and React integration remain open. See the [handoff](HANDOFF.md) for verification and outstanding work.
 
@@ -12,7 +12,7 @@ One online store uses Next.js, a React dashboard and a Laravel 12 monolith backe
 | --- | --- | --- |
 | 1. Staff | Authentication, read-only profile and staff management | API merged into `development` |
 | 2. [Clients and addresses](modules/CLIENTS.md) | Contact management, addresses, customer sessions and email OTP | API merged into `development` |
-| 3. [Categories](modules/CATEGORIES.md) | Manage root categories and subcategories in the dashboard | Discussion on `0003-feature/categories` |
+| 3. [Categories](modules/CATEGORIES.md) | Manage root categories and subcategories in the dashboard | Backend under review on `0003-feature/categories` |
 | 4. Products and variants | Products, options, SKUs, prices and stock | Proposed |
 | 5. Cart and checkout | Validate quantities, delivery options and totals | Proposed |
 | 6. Orders | Save delivery snapshots, manage status and prevent duplicate orders | Proposed |
@@ -26,8 +26,14 @@ One online store uses Next.js, a React dashboard and a Laravel 12 monolith backe
 | CAT-02 | Show one expandable row per root. Search both levels by name and include the parent of a matching child. |
 | CAT-03 | Staff can create a root with a list of children. Editing a root changes only that root. |
 | CAT-04 | Expose separate list, detail, create, update and delete operations for subcategories. |
+| CAT-05 | Select one root and one child belonging to it for every product. Never assign a product to the root alone. |
+| CAT-06 | Block deactivation if any product in the branch is active. Retain child flags when hiding an eligible root. Prevent a move to an inactive parent while any product in the moved child is active. |
+| CAT-07 | Hard-delete only empty categories. Children or products block deletion regardless of activity or purchase history. |
+| CAT-08 | Enforce unique names among roots and among children of the same parent. Allow moves. Keep a stable, generated slug for both levels. |
+| CAT-09 | Store one language. Images and descriptions are optional. Images accept PNG, JPG, JPEG and WebP up to 5 MiB. Manual ordering is deferred. |
+| CAT-10 | Root-name matches show all children. A child-only match shows its root with matching children only. The storefront excludes hidden paths. |
 
-The [category discussion](modules/CATEGORIES.md) separates the confirmed scope from proposed rules for deletion, visibility, search results and product assignment. No category endpoints have shipped.
+See the [category API](modules/CATEGORIES.md) for examples and the [product integration contract](modules/CATEGORIES.md#product-integration-contract). Product dependency tests use an isolated schema fixture. The actual products and orders phases are still pending.
 
 ## Phase 2 · Clients and addresses
 

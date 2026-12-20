@@ -36,6 +36,10 @@ The [client contract](docs/modules/CLIENTS.md#api-contract) covers dashboard con
 
 Only clients without linked orders can be soft-deleted. Reactivate a suspended customer before deleting or replacing the phone. Eligible deletion releases the contact details for a new record. Guest checkout and the Orders tab are scheduled for the orders phase.
 
+### Categories
+
+Use the [category API](docs/modules/CATEGORIES.md) for dashboard management at `/api/admin/categories` and public browsing at `/api/storefront/categories`. Run `php artisan migrate` and set up the public storage link for images. Staff need explicit category grants. Product assignment will require one root and one child under it. An active product prevents deactivation of either level.
+
 ## Local setup
 
 Use PHP 8.2 or newer within the locked dependencies' supported versions, Composer 2 and a dedicated MySQL database. Enable PDO MySQL, mbstring, fileinfo, XML and the extensions reported by Composer. The default tests also need PDO SQLite.
@@ -72,6 +76,6 @@ Recovery explicitly uses Laravel's `smtp` mailer to avoid writing codes to the d
 
 ## Project documentation
 
-[Backend standards](STANDARDS.md) · [Requirements](docs/PRD.md) · [Handoff and test results](docs/HANDOFF.md) · [Authentication](docs/modules/ADMIN_AUTH.md) · [Users](docs/modules/USER_MANAGEMENT.md) · [Roles and permissions](docs/modules/ROLES_PERMISSIONS.md) · [Client API](docs/modules/CLIENTS.md)
+[Backend standards](STANDARDS.md) · [Requirements](docs/PRD.md) · [Handoff and test results](docs/HANDOFF.md) · [Authentication](docs/modules/ADMIN_AUTH.md) · [Users](docs/modules/USER_MANAGEMENT.md) · [Roles and permissions](docs/modules/ROLES_PERMISSIONS.md) · [Client API](docs/modules/CLIENTS.md) · [Categories](docs/modules/CATEGORIES.md)
 
 The application skeleton comes from [Laravel](https://github.com/laravel/laravel/tree/v12.12.2). See the [Laravel notice](docs/LARAVEL_NOTICE.md).

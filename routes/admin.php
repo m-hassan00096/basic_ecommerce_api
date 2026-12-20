@@ -6,9 +6,11 @@ use App\Http\Controllers\Admin\Auth\LoginController;
 use App\Http\Controllers\Admin\Auth\LogoutController;
 use App\Http\Controllers\Admin\Auth\ProfileController;
 use App\Http\Controllers\Admin\Auth\ResetPasswordController;
+use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ClientController;
 use App\Http\Controllers\Admin\InviteClientController;
 use App\Http\Controllers\Admin\RoleController;
+use App\Http\Controllers\Admin\SubcategoryController;
 use App\Http\Controllers\Admin\UpdateClientStatusController;
 use App\Http\Controllers\Admin\UpdateUserStatusController;
 use App\Http\Controllers\Admin\UserController;
@@ -61,4 +63,20 @@ Route::middleware(['auth:sanctum', EnsureActiveStaff::class])->group(function ()
         ->middleware('can:manage_client_addresses')->name('clients.addresses.update');
     Route::put('clients/{client}/addresses/{address}/default', SetDefaultAddressController::class)
         ->middleware('can:manage_client_addresses')->name('clients.addresses.default');
+
+    Route::scopeBindings()->group(function (): void {
+        Route::apiResource('categories', CategoryController::class)->except('update')
+            ->middlewareFor(['index', 'show'], 'can:view_categories')
+            ->middlewareFor('store', 'can:create_categories')
+            ->middlewareFor('destroy', 'can:delete_categories');
+        Route::put('categories/{category}', [CategoryController::class, 'update'])
+            ->middleware('can:update_categories')->name('categories.update');
+
+        Route::apiResource('categories.subcategories', SubcategoryController::class)->except('update')
+            ->middlewareFor(['index', 'show'], 'can:view_categories')
+            ->middlewareFor('store', 'can:create_categories')
+            ->middlewareFor('destroy', 'can:delete_categories');
+        Route::put('categories/{category}/subcategories/{subcategory}', [SubcategoryController::class, 'update'])
+            ->middleware('can:update_categories')->name('categories.subcategories.update');
+    });
 });

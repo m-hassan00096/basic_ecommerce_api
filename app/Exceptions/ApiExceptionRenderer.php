@@ -20,6 +20,11 @@ final class ApiExceptionRenderer
         $code = $response->getStatusCode();
         $message = trans()->has("api.errors.$code") ? __("api.errors.$code") : __('api.errors.default');
         $errors = $exception instanceof ValidationException ? $exception->errors() : [];
+        if ($exception instanceof CategoryConflict) {
+            $message = $exception->getMessage();
+            $errors = $exception->counts;
+        }
+
         $result = ApiResponse::error($message, HttpStatusCodeEnum::tryFrom($code) ?? $code, $errors);
 
         foreach (['Allow', 'Retry-After', 'X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset', 'WWW-Authenticate'] as $header) {

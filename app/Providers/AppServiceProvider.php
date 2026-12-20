@@ -2,9 +2,11 @@
 
 namespace App\Providers;
 
+use App\Models\Category;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 
@@ -12,6 +14,8 @@ class AppServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        Route::bind('category', fn (string $id): Category => Category::roots()->findOrFail($id));
+
         RateLimiter::for('client-login', fn (Request $request): array => [
             Limit::perMinute(30)->by('ip:'.$request->ip()),
             Limit::perMinute(5)->by('login:'.$this->emailKey($request).'|'.$request->ip()),
