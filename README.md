@@ -1,6 +1,6 @@
 # Basic E-commerce API
 
-Laravel 12 REST API for one React dashboard and two Next.js storefronts sharing a product catalog. This repository contains the backend only.
+Laravel 12 REST API for one Next.js store and one React dashboard. This repository contains the backend only.
 
 ## What runs today
 
@@ -29,6 +29,12 @@ Laravel 12 REST API for one React dashboard and two Next.js storefronts sharing 
 The seeder creates `admin` and `employee` without adding accounts or granting permissions. A fresh installation denies management requests until the [permission mapping](docs/modules/ROLES_PERMISSIONS.md#access-checks-and-deferred-grants) is approved and seeded. There are no default credentials or public staff registration.
 
 See the [user management contract](docs/modules/USER_MANAGEMENT.md) for request fields and examples. For public avatars run `php artisan storage:link` once and configure `APP_URL`. Allow uploads of at least 5 MiB at the PHP and HTTP server layers, with extra headroom for the multipart request. Send avatar changes as multipart POST with `_method=PUT` when needed.
+
+### Clients and saved addresses
+
+The [client contract](docs/modules/CLIENTS.md#api-contract) covers dashboard contact management under `/api/admin/clients`, customer registration and sessions under `/api/storefront/auth`, and customer addresses under `/api/storefront/addresses`. Both frontends use the first-party CSRF cookie flow. Set `PHONE_COUNTRY_CODE` before importing contacts. Local numbers default to Egypt (`20`). Customer codes use the SMTP mailer.
+
+Only clients without linked orders can be soft-deleted. Reactivate a suspended customer before deleting or replacing the phone. Eligible deletion releases the contact details for a new record. Guest checkout and the Orders tab are scheduled for the orders phase.
 
 ## Local setup
 
@@ -66,6 +72,6 @@ Recovery explicitly uses Laravel's `smtp` mailer to avoid writing codes to the d
 
 ## Project documentation
 
-[Backend standards](STANDARDS.md) · [Requirements](docs/PRD.md) · [Handoff and test results](docs/HANDOFF.md) · [Authentication](docs/modules/ADMIN_AUTH.md) · [Users](docs/modules/USER_MANAGEMENT.md) · [Roles and permissions](docs/modules/ROLES_PERMISSIONS.md)
+[Backend standards](STANDARDS.md) · [Requirements](docs/PRD.md) · [Handoff and test results](docs/HANDOFF.md) · [Authentication](docs/modules/ADMIN_AUTH.md) · [Users](docs/modules/USER_MANAGEMENT.md) · [Roles and permissions](docs/modules/ROLES_PERMISSIONS.md) · [Client API](docs/modules/CLIENTS.md)
 
 The application skeleton comes from [Laravel](https://github.com/laravel/laravel/tree/v12.12.2). See the [Laravel notice](docs/LARAVEL_NOTICE.md).

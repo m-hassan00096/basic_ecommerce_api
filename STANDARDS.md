@@ -2,7 +2,7 @@
 
 **Laravel 12 · Monolithic REST API · MySQL**
 
-One React dashboard manages a shared product catalog for two Next.js storefronts. Both storefronts use the same backend and business rules. Keep visual differences in the frontends.
+The current project serves one Next.js store and one React dashboard through a Laravel 12 API. Use a single catalog, customer directory, inventory and order flow. Keep store identifiers and channel selection out of the current data model and API.
 
 These standards apply to new endpoints and changes to existing endpoints. Code snippets illustrate conventions. They do not define which features or permissions a module must offer.
 
@@ -113,7 +113,7 @@ Keep Laravel's standard directory layout. Group related classes by feature when 
 | --- | --- |
 | `routes/api.php` | Register the admin and storefront route groups |
 | `routes/admin.php` | Dashboard routes |
-| `routes/storefront.php` | Shared routes for both customer websites |
+| `routes/storefront.php` | Customer-facing routes for the store |
 | `app/Http/Controllers/Admin/` | Dashboard controllers |
 | `app/Http/Controllers/Storefront/` | Storefront controllers |
 | `app/Http/Requests/`, `app/Http/Resources/`, `app/Http/Middleware/` | HTTP input, output and access checks |
@@ -121,7 +121,7 @@ Keep Laravel's standard directory layout. Group related classes by feature when 
 | `app/Enums/`, `app/Exceptions/`, `app/Helpers/` | Typed values, exceptions and shared helpers |
 | `lang/{locale}/`, `tests/Feature/` | Translations and API feature tests |
 
-Keep the initial implementation synchronous. Defer application Jobs, Events, Listeners, Repositories and Policies until a concrete requirement justifies them. Avoid duplicating an Action for each storefront.
+Keep the initial implementation synchronous. Defer application Jobs, Events, Listeners, Repositories and Policies until a concrete requirement justifies them.
 
 ## 3. API contract
 
@@ -186,7 +186,7 @@ Apply the checks relevant to the change.
 - [ ] Public keys use `camelCase`, database fields use `snake_case` and messages are localized.
 - [ ] Feature tests cover success, invalid input and relevant authentication, permission and ownership failures.
 - [ ] List tests cover supported filters, search, sorting and pagination. Check query counts for N+1 regressions.
-- [ ] Critical writes have rollback and retry tests. When both sites request the last unit, only one purchase can succeed.
+- [ ] Critical writes have rollback and retry tests. When two customers request the last unit, only one purchase can succeed.
 - [ ] Replaying a payment callback leaves the order, payment and stock unchanged after the first successful processing.
 
 ## 8. Git branching strategy

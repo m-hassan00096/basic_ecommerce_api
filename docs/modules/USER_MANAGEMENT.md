@@ -2,7 +2,7 @@
 
 [Requirements](../PRD.md) · [Authentication](ADMIN_AUTH.md) · [Roles and permissions](ROLES_PERMISSIONS.md)
 
-**Current implementation** — All six endpoints are on `0001-feature/user-management`. Access is denied until matching permissions are granted. Role assignments for business permissions remain deferred.
+**Current implementation** — All six endpoints were merged into `development` through [PR #2](https://github.com/m-hassan00096/basic_ecommerce_api/pull/2). Access is denied until matching permissions are granted. Role assignments for business permissions remain deferred.
 
 ## Dashboard behavior
 
