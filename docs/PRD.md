@@ -1,8 +1,8 @@
 # Basic E-commerce API · Product requirements
 
-**Current work — Clients and addresses under review**
+**Current work — Category requirements and open decisions**
 
-**State** — The Laravel foundation, dashboard authentication and staff management have merged into `development`. Role grants, live mail delivery and React integration remain open. See the [handoff](HANDOFF.md) for verification and outstanding work.
+**State** — The Laravel foundation, dashboard authentication, staff management and client APIs have merged into `development`. Role grants, live mail delivery and React integration remain open. See the [handoff](HANDOFF.md) for verification and outstanding work.
 
 One online store uses Next.js, a React dashboard and a Laravel 12 monolith backed by MySQL. Dashboard staff use `users`. Customers use `clients`. The current plan has one catalog, one inventory and one order flow.
 
@@ -11,12 +11,23 @@ One online store uses Next.js, a React dashboard and a Laravel 12 monolith backe
 | Phase | Outcome | Status |
 | --- | --- | --- |
 | 1. Staff | Authentication, read-only profile and staff management | API merged into `development` |
-| 2. [Clients and addresses](modules/CLIENTS.md) | Contact management, addresses, customer sessions and email OTP | Backend under review on `0002-feature/clients` |
-| 3. Categories | Organize the product catalog | Proposed |
+| 2. [Clients and addresses](modules/CLIENTS.md) | Contact management, addresses, customer sessions and email OTP | API merged into `development` |
+| 3. [Categories](modules/CATEGORIES.md) | Manage root categories and subcategories in the dashboard | Discussion on `0003-feature/categories` |
 | 4. Products and variants | Products, options, SKUs, prices and stock | Proposed |
 | 5. Cart and checkout | Validate quantities, delivery options and totals | Proposed |
 | 6. Orders | Save delivery snapshots, manage status and prevent duplicate orders | Proposed |
 | 7. Online payment | Provider integration, payment confirmation and duplicate callback handling | Proposed |
+
+## Phase 3 · Categories
+
+| ID | Confirmed scope |
+| --- | --- |
+| CAT-01 | Each category has a name, description, parent reference, image and independent active flag. Support root categories and their immediate children. |
+| CAT-02 | Show one expandable row per root. Search both levels by name and include the parent of a matching child. |
+| CAT-03 | Staff can create a root with a list of children. Editing a root changes only that root. |
+| CAT-04 | Expose separate list, detail, create, update and delete operations for subcategories. |
+
+The [category discussion](modules/CATEGORIES.md) separates the confirmed scope from proposed rules for deletion, visibility, search results and product assignment. No category endpoints have shipped.
 
 ## Phase 2 · Clients and addresses
 
