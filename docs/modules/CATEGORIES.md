@@ -2,9 +2,9 @@
 
 [Product requirements](../PRD.md) · [Development handoff](../HANDOFF.md) · [Backend standards](../../STANDARDS.md)
 
-**20 December 2026 · API review on `0003-feature/categories`**
+**20 December 2026 · Category API merged in [PR #4](https://github.com/m-hassan00096/basic_ecommerce_api/pull/4)**
 
-The category API manages a two-level catalog. A product must have exactly one root category and one subcategory under it. Staff select the root first, then a child from that root. The product and order modules are future work. The API already checks category dependencies against the agreed product schema when that table is present.
+The category API manages a two-level catalog. The [product discussion](PRODUCTS.md) allows an unclassified product, a direct root assignment, or a root with its own child. These product rules replace the original mandatory pair. PR #4 used a child-only test fixture. Support for all three states belongs to the product implementation.
 
 ## Business rules
 
@@ -14,13 +14,13 @@ The category API manages a two-level catalog. A product must have exactly one ro
 | Edit a root | Change only root fields. Reject a submitted child array, including an empty one. |
 | Edit a subcategory | Use its own endpoint. A move to a different root preserves its ID, slug and product links. Check the destination for name conflicts. |
 | Disable a subcategory | Reject the operation if it has even one active product. Inactive products permit deactivation. |
-| Disable a root | Check active products across **all** its children. One active product blocks deactivation. If allowed, hide the branch and retain each child’s original flag. |
+| Disable a root | Check products assigned directly to the root and across **all** its children. One active product blocks deactivation. If allowed, hide the branch and retain each child’s original flag. |
 | Reactivate a root | Only previously active children become visible again. |
 | Move a subcategory to an inactive root | Reject the move if the subcategory has active products. Moving to an active root is allowed if the name is available. |
 | Delete a subcategory | Hard-delete only when no product is assigned, even an inactive product or a product without orders. |
 | Delete a root | Hard-delete only when it has no children, including inactive children, and no products. Never cascade to children, products or orders. |
 
-A product’s order history does not change the deletion rule. Move all products first. After reassignment, an empty classification may be removed. When orders are implemented, persist the purchased item name, variant, quantity and price at checkout. If reporting needs the original category, save that attribution at purchase as well.
+A product’s order history does not change the deletion rule. Move or unassign all products first. After reassignment, an empty classification may be removed. When orders are implemented, persist the purchased item name, variant, quantity and price at checkout. If reporting needs the original category, save that attribution at purchase as well.
 
 ## Data and field mapping
 
@@ -106,7 +106,7 @@ Blocked changes return HTTP 409. Here is an example of a rejected deactivation.
 }
 ```
 
-For deletion, `errors.productsCount` includes active and inactive products in the selected branch. `errors.subcategoriesCount` includes inactive children. Show both counts so staff know what must be moved.
+For deletion, `errors.productsCount` includes active and inactive products in the selected branch. Phase 4 must count direct root assignments too. `errors.subcategoriesCount` includes inactive children. Show both counts so staff know what must be moved.
 
 ## Storefront API
 
@@ -115,10 +115,13 @@ For deletion, `errors.productsCount` includes active and inactive products in th
 
 ## Product integration contract
 
-1. Require `categoryId` and `subcategoryId` in the future product form. Reset the child selection when the root changes. A root-only selection is invalid.
-2. Within the product write transaction call `CategoryUsage::lockForProduct($categoryId, $subcategoryId, $active)` before assignment, reassignment or activation. A missing or mismatched pair raises 422. An active product under either inactive level raises 409.
-3. Store the returned child ID once in a required `products.subcategory_id` foreign key to `categories.id`. Derive the root through `parent_id`. This keeps product links correct when a branch moves. Use `products.is_active` for availability and index both fields together. Restrict deletion of referenced rows.
-4. Lock the root first, then the child. A move locks both roots in ID order before the child. This coordinates product writes with deactivation, moves and deletion. Replace the temporary test schema with product factories when the products migration lands.
+The owner revised category assignment after PR #4. The [product classification table](PRODUCTS.md#category-selection) defines valid input. Product code must extend the existing service before accepting direct root assignments.
+
+1. Allow both IDs to be absent, a root only, or a valid root and child. Reset the child selection when the root changes. Validate the pair on the server.
+2. Adapt `CategoryUsage::lockForProduct` to resolve an optional selection. An active product requires all selected levels to be active. An unclassified product has no category dependency.
+3. Adapt `CategoryUsage::products` to count a root’s direct products and those under its children. Child checks use only that child's assignments. Never count an unassigned product. A single active assignment blocks deactivation. Any assignment blocks deletion.
+4. Preserve parent-first locking for assignment, activation, moves and deletion. Lock affected roots in ID order for a move. A product assigned to a child follows that child when it moves. Direct assignments to the old root stay there.
+5. Replace the temporary `products.subcategory_id` fixture in `CategoryProductsTest` when the actual product migration lands. Extend tests to cover all three accepted states, invalid pairs and concurrent activation and deactivation.
 
 ## Verification
 
@@ -126,6 +129,7 @@ For deletion, `errors.productsCount` includes active and inactive products in th
 - [x] Root, child and mixed matches, bounded query counts, storefront visibility, Arabic slugs and stable URLs after moves.
 - [x] Empty-only deletion and active-product guards at both levels, verified using a disposable products table.
 - [x] Independent MySQL sessions raced active product assignment against category deactivation, attachment against deletion and identical child names under different parents.
+- [ ] Add direct-root and unclassified product support to the guard, counts and tests.
 - [ ] Integrate product forms and writes, verify real order history and exercise the React accordion and Next.js pages.
 
 ## Platform references

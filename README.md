@@ -38,7 +38,7 @@ Only clients without linked orders can be soft-deleted. Reactivate a suspended c
 
 ### Categories
 
-Use the [category API](docs/modules/CATEGORIES.md) for dashboard management at `/api/admin/categories` and public browsing at `/api/storefront/categories`. Run `php artisan migrate` and set up the public storage link for images. Staff need explicit category grants. Product assignment will require one root and one child under it. An active product prevents deactivation of either level.
+Use the [category API](docs/modules/CATEGORIES.md) for dashboard management at `/api/admin/categories` and public browsing at `/api/storefront/categories`. Run `php artisan migrate` and set up the public storage link for images. Staff need explicit category grants. The [product plan](docs/modules/PRODUCTS.md) allows unclassified products, a root alone or a root and child. The existing child-only guard will be extended in the products phase. An active assignment blocks deactivation of the affected category path.
 
 ## Local setup
 

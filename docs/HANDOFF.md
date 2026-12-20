@@ -9,17 +9,18 @@
 | Dashboard authentication | `feature/admin-auth` | [PR #1](https://github.com/m-hassan00096/basic_ecommerce_api/pull/1) merged into `development` at `c76006d` |
 | Staff management | `0001-feature/user-management` | [PR #2](https://github.com/m-hassan00096/basic_ecommerce_api/pull/2) merged into `development` at `8a69d87` |
 | Clients and delivery addresses | `0002-feature/clients` | [PR #3](https://github.com/m-hassan00096/basic_ecommerce_api/pull/3) merged into `development` at `1149857` |
-| Categories and subcategories | `0003-feature/categories` | [Category API](modules/CATEGORIES.md) based on `1149857`. Ready for review against `development`. |
+| Categories and subcategories | `0003-feature/categories` | [PR #4](https://github.com/m-hassan00096/basic_ecommerce_api/pull/4) merged into `development` at `9e4b204` |
+| Products and variants | `0004-feature/products-and-variants` | [Requirements discussion](modules/PRODUCTS.md) based on `9e4b204`. Documentation only. |
 
-The next prefix is `0004-` as of this revision. Recheck branches and pull requests before using it. Follow the [branching strategy](../STANDARDS.md#8-git-branching-strategy). The pre-split snapshot is on `backup/pre-admin-auth-split-9b2c7dd`.
+The next prefix is `0005-` as of this revision. Recheck branches and pull requests before using it. Follow the [branching strategy](../STANDARDS.md#8-git-branching-strategy). The pre-split snapshot is on `backup/pre-admin-auth-split-9b2c7dd`.
 
 ## Current scope
 
 Build for one Next.js store, one React dashboard and one Laravel 12 backend. Use a single customer directory, catalog, inventory and order flow. Keep customer identity independent from staff access.
 
-Review the [category API](modules/CATEGORIES.md) on `0003-feature/categories`. Apply the category migration with `php artisan migrate` and configure the public storage link for optional images. Ten dashboard routes require explicit operation permissions. Two storefront routes return visible categories by list or slug. The role seeder is unchanged.
+Start with the [products discussion](modules/PRODUCTS.md). Confirm pricing, variant, inventory and media decisions before implementing the product API. The [category API](modules/CATEGORIES.md) has merged into `development`. Apply the category migration with `php artisan migrate` and configure the public storage link for optional images. Ten dashboard routes require explicit operation permissions. Two storefront routes return visible categories by list or slug. The role seeder is unchanged.
 
-The owner requires a root and exactly one of its children for every product. Any active product blocks deactivation of the child and root. Inactive products still block hard deletion. The category module checks these rules when the products table exists. The next phase must call [the product assignment guard](modules/CATEGORIES.md#product-integration-contract) within each product write transaction.
+Product classification is optional. Accept no selection, a root alone, or a root with one of its children. The [revised integration contract](modules/CATEGORIES.md#product-integration-contract) supersedes the earlier mandatory pair. The merged `CategoryUsage` service and `CategoryProductsTest` fixture still expect a child. Adapt both during implementation. An active assignment must prevent deactivation of every affected level. Inactive assignments still prevent hard deletion.
 
 Read the [client API contract](modules/CLIENTS.md#api-contract) before integrating either frontend. The client module introduced three migrations. Apply them with `php artisan migrate`. Confirm `PHONE_COUNTRY_CODE` for local input and configure SMTP. The role seeder leaves existing assignments alone.
 
@@ -98,7 +99,7 @@ Boost MCP returned version-specific documentation and the staff schema. This Boo
 
 ## Next work
 
-1. Review `0003-feature/categories` before merging to `development`. Then plan products and variants, including the [classification contract](modules/CATEGORIES.md#product-integration-contract). Retain the [checkout contract](modules/CLIENTS.md#guest-checkout) for the orders phase.
+1. Continue [product decisions](modules/PRODUCTS.md#decisions-to-discuss) on `0004-feature/products-and-variants`. Keep the [checkout contract](modules/CLIENTS.md#guest-checkout) for the orders phase.
 2. Keep the staff permission matrix deferred until the business grants are confirmed. Preserve existing assignments.
 3. Verify the React integration and avatar storage link, then check domain and cookie settings for the dashboard and store.
 4. Configure the chosen SMTP provider and test delivery in the deployed environment. Live delivery and deployment remain open.
