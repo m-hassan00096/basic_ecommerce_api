@@ -2,9 +2,9 @@
 
 [Product requirements](../PRD.md) · [Development handoff](../HANDOFF.md) · [Category API](CATEGORIES.md#product-integration-contract) · [Standards](../../STANDARDS.md)
 
-**Discussion · 20 December 2026**
+**Discussion · 21 December 2026**
 
-Branch `0004-feature/products-and-variants` starts from `development` at `9e4b204`. This branch records decisions for products, variants and a small brands module. No product or brand code, migration or permission grants have been added.
+Branch `0004-feature/products-and-variants` starts from `development` at `9e4b204`. This branch records decisions for products, variants and a small brands module. Finish the outstanding decisions, review a dashboard UI concept, then plan implementation. No product or brand code, migrations or permission grants have been added.
 
 ## Confirmed requirements
 
@@ -12,10 +12,10 @@ Branch `0004-feature/products-and-variants` starts from `development` at `9e4b20
 - Add a Brands module with `name` and `is_active`. A product can have one brand or no brand. Use nullable `brand_id` in storage and `brandId` on the API.
 - A simple product has one internal default variant. Dynamic products support configurable option names and values, such as color, size or material. Cart items, stock and order lines identify the sellable variant by `variant_id`.
 - If a cost is supplied, selling price must be strictly greater than cost. A missing cost is distinct from zero. Validate the final values after an edit to either field.
-- Support multiple product photos with exactly one primary image, plus an optional video. Allow a variant to have its own image. Selecting the variant changes the displayed image. File types and size limits still need confirmation.
+- Support multiple product photos with exactly one primary image, plus an optional video. Variants may share photos from the product gallery. Selecting a variant displays its assigned photo, with the primary as the fallback. File types and size limits still need confirmation.
 - Allow staff to create a product without tracking inventory. For tracked stock, block purchases beyond availability, keep sold-out items visible as **Out of stock** and support `low_stock_threshold`.
 - Allow deletion of products with no order history. Warn before deleting stocked items. A product or variant referenced by an order can be disabled and must remain available for order history. An order link takes precedence over a stock warning.
-- Defer discounts, sale-price fields and promotional scheduling.
+- Defer discounts, sale-price fields, promotional scheduling and switching a tracked product to untracked.
 - Classification is optional. The product can be unclassified, assigned directly to one root, or assigned to a child of one root. A root can be selected even when it has children.
 
 ### Price examples
@@ -45,58 +45,101 @@ Preserve the active-product protection approved for categories. If a shirt belon
 
 **Integration work** — The merged [category guard](../../app/Services/Categories/CategoryUsage.php) currently requires a pair and reads `products.subcategory_id`. Update both the locking and counting logic, the [temporary test fixture](../../tests/Feature/CategoryProductsTest.php) and the product migration together. Preserve the lock order and recheck activation on assignment, reclassification and reactivation. Require active categories only for selected paths on active products.
 
-## Decisions to discuss
-
-The following are recommendations for review. The confirmed requirements above take precedence.
+## Confirmed operating rules
 
 ### Inventory and availability
 
-Use a product-level `trackInventory` switch for the first release. Keep quantity and the low-stock threshold per variant. Treat activation, tracking and availability as separate states. An inactive item cannot be bought, even when tracking is off.
+Choose `trackInventory` for the product at creation. Keep quantity and the low-stock threshold per variant. Both the product and the selected variant must be active for a purchase.
 
-| Active variant | Proposed behavior |
+| Situation | Behavior |
 | --- | --- |
-| Tracking off | Keep quantity and threshold null. Do not check, reserve or decrement units. Suppress low-stock alerts. |
-| Tracking on, available quantity above threshold | Allow a purchase up to the available quantity. |
-| Tracking on, available quantity from 1 through the threshold | Keep selling the available units and flag low stock for staff. |
-| Tracking on, zero available | Show Out of stock and block purchase. |
-| One sold-out variant and another available | Disable only the sold-out selection. The product remains purchasable. |
+| Tracking off | Quantity and threshold are null. Skip reservations, decrements and low-stock alerts. |
+| Available quantity above threshold | Allow purchases up to the available quantity. |
+| Available quantity from 1 through the threshold | Allow purchases up to the available quantity and flag low stock for staff. |
+| Zero available | Keep the variant visible as **Out of stock** and block purchase. |
+| Some active variants sold out | Keep the product available as long as another active variant is available. |
 
-- **Switching modes** — Should staff be able to change tracking after creation? Require opening counts for each sellable variant when enabling. Block disabling while stock or reservations remain, with an explicit reconciliation step. Retain historical movements.
-- **Checkout timing** — During the orders phase, reserve tracked units when creating a pending order. A cart alone should not hold stock. Commit a reservation once on successful payment and release it once on cancellation or expiry. Test the last unit with two buyers. Decide hold duration and cash-on-delivery timing in that phase.
+- When enabling tracking, collect opening counts for each sellable variant. Switching from tracked to untracked is deferred.
+- Record opening balances, receipts, sales, returns, damage and adjustments per variant. Save the signed change, previous and resulting quantities, actor, timestamp, reason and relevant source reference. Commit the movement and balance change together.
+- For the orders phase, a cart alone holds no stock. Reserve tracked units when creating a pending order. Consume a reservation once on successful payment and release it once on cancellation or expiry. Set the hold duration and cash-on-delivery timing during that phase.
 
 ### Variant identity and pricing
 
-A shirt has colors Black and White, and sizes M and L. Staff offer Black M, Black L and White M. White L was never offered. A temporarily sold-out Black M still exists and must keep its identity.
+Use separate APIs to manage variants. Match unchanged combinations by stable option-value IDs. Adding XL preserves existing M and L IDs, SKUs, stock, images and pricing. Keep purchased variants available for order history when they leave the assortment.
 
-| Choice | Quantity | Price | Cost | Example outcome |
+A shirt comes in Black and White, in M and L. The store offers only three combinations.
+
+| Choice | Quantity | Price | Cost | Outcome |
 | --- | --- | --- | --- | --- |
 | Black M | 0 | 300 | 200 | Show as sold out |
 | Black L | 4 | 320 | 230 | Allow up to four units |
 | White M | 2 | 300 | 200 | Allow up to two units |
 | White L | — | — | — | Omit this combination |
 
-1. **Option changes** — Generate possible combinations and let staff exclude some. Match unchanged combinations by stable option-value IDs. Preserve each variant ID, SKU, quantity, image and price when options are edited. Adding XL must not recreate M or L. An ordered variant that is removed from sale must retain its identity.
-2. **Defaults and overrides** — Should each variant inherit product price and cost independently, with optional overrides? Validate the effective values on every change, including changes to inherited defaults. For example, if Black L has an override price of 320 and inherits cost, a new default cost of 320 is invalid for that variant. Reject the whole edit and identify affected combinations. Use exact monetary amounts, agree the store currency and keep cost out of storefront responses.
-3. **Identifiers** — Propose a unique SKU per variant, generated when omitted. Allow an optional unique barcode stored as text to preserve leading zeros.
-4. **Images** — Allow several variants to reference the same product gallery photo, for example Black M and Black L. Fall back to the primary image if a variant has no photo. Decide whether deleting a referenced photo requires replacement or resets references to the primary image.
+Product price and optional cost supply independent defaults. A variant may override either one. Staff can select which variants inherit a new product price. A price selection leaves cost settings unchanged. Validate all resulting effective prices against their costs before saving any changes. Report every invalid combination and reject the entire edit. For example, a default cost of 320 would invalidate Black L if it inherited that cost at its current price of 320. Keep cost out of storefront responses.
+
+### Brands and shared photos
+
+- Plan the Brands module before product implementation. Require a unique brand name. Block deactivation while active products reference it and block deletion while any products reference it. Staff may clear optional links first.
+- Each product owns one gallery with exactly one primary photo. Give a variant at most one optional photo reference from that gallery. Multiple variants can reference the same photo. An upload from a variant joins that product's gallery once. Videos stay at product level.
+- A variant with no explicit image follows the current primary by default. Changing the primary preserves explicit photo assignments. Changing the assignment of one variant must leave the shared file intact for others.
+
+## Decisions to discuss
+
+These proposals need review before the UI concept. The confirmed operating rules above remain in effect.
+
+### Reusable options
+
+[Salla's product options guide](https://help.salla.sa/article/إدارة-خيارات-المنتج/fz6e4g9ohl7rnv4g561vexl6) describes options created on a product, predefined options and templates. Text, color and image displays are available. [Shopify's variant guide](https://help.shopify.com/en/manual/products/variants/add-variants) covers custom options and shared entries through category metafields. [Shopify's image guide](https://help.shopify.com/en/manual/products/product-media/add-images-variants) shows how to assign one image to several variants.
+
+**Proposal** — Maintain a reusable directory of options and values. Allow staff to add entries from the product form. Let each product select a subset, preview combinations and exclude unsupported ones. Adding a value to the directory creates no variants automatically. Show the impact of renaming a shared value and prevent deletion while in use. A color swatch may be shared. Each product owns its actual photographs.
+
+### Photo selection and deletion
+
+**Proposal** — Let each product nominate one visual option, typically Color, and link a gallery photo to each of its values for that product only. This lets the shopper select a color before a size. Keep the full gallery visible and change only the featured preview.
+
+| Shopper selection | Preview |
+| --- | --- |
+| No color or size selected | Current product primary |
+| Black selected, size pending | This product's Black photo, otherwise the primary |
+| Black M with its own override | Black M's assigned photo |
+| Black L without an override | This product's Black photo, otherwise the primary |
+| Change to another color | Recalculate from the current selection and clear any stale preview |
+
+If approved, the option photo becomes an intermediate fallback between a variant override and the primary. A new Black XL follows the Black photo automatically. Deleting a variant leaves its gallery files intact. When deleting a photo, show every affected option value and variant. Require explicit reassignment or confirmation to clear those links and use the fallback. Require a replacement primary in the same operation and protect the last photo.
+
+### Applying a new price
+
+**Proposal** — Show the effect before saving. Preselect current inheritors. Keep manual prices unless staff explicitly restore inheritance. Excluding a current inheritor freezes its previous effective price as an override until inheritance is restored.
+
+| Variant | Before changing 500 to 550 | Staff choice | Result | If the default later becomes 580 |
+| --- | --- | --- | --- | --- |
+| M | Inherits 500 | Keep inheritance | 550 | 580 |
+| L | Inherits 500 | Exclude | Fixed at 500 | 500 |
+| XL | Fixed at 600 | Leave unchanged | Fixed at 600 | 600 |
+
+A fixed price remains fixed even when it happens to equal the default. Validate frozen prices against any simultaneous cost change.
 
 ### Brands and other defaults
 
+The brand rules are confirmed above. The following defaults are proposals.
+
 | Topic | Recommendation for review |
 | --- | --- |
-| Brand lifecycle | Require unique brand names. Block disabling a brand with any active products. Block deletion while any product still references it. Allow staff to clear optional brand links first. |
+| Identifiers | Require a unique SKU per variant, generated when omitted. Allow an optional unique barcode stored as text to preserve leading zeros. |
+| Currency and stock | Start with EGP, exact decimal amounts and one stock location. |
 | Name and URL | Trim names, compare without case differences and reject duplicates. Generate a unique Arabic-compatible slug on creation and keep it stable on rename. |
-| Photos | One to eight PNG, JPG, JPEG or WebP images, up to 5 MiB each. Let staff choose the primary image. Promote another when the primary is removed. Protect the last required image. |
+| Photos | PNG, JPG, JPEG or WebP up to 5 MiB each. The original limit of eight photos would exclude a product with ten distinct color photos. Consider up to 20 distinct photos per product, counting a shared photo once. |
 | Video | One optional uploaded MP4 up to 50 MiB. |
 | Directory | Show primary image, name, brand, classification, price or range, stock state and status. Search by name, SKU or barcode. Filter by category, subcategory, brand, activity and availability. |
-| Stock warning | Require explicit confirmation before deleting a product that has stock and no orders. Decide how staff account for the remaining quantity. |
+| Stock warning | For an item with no orders, show the stock warning and require a recorded adjustment to clear remaining stock before removal. Resolve outstanding reservations first. Retain movement history through archival when movements exist. Reserve permanent deletion for items with no history. |
 
 ## Checks for the implementation phase
 
-- [ ] Verify unique product names, optional brand links, valid category paths and direct-root dependency counts.
-- [ ] Create a simple product with exactly one internal variant. Verify unique dynamic combinations and stable IDs when options change.
-- [ ] Reject equality and below-cost prices. Exercise omitted cost, zero cost and updates to inherited values if inheritance is accepted.
-- [ ] Check primary-image replacement, variant selection, shared photos, upload limits, invalid content and failed-write cleanup.
-- [ ] Distinguish untracked stock from zero. Verify low-stock boundaries, mixed availability, full sellout, restocking and concurrent last-unit purchases.
-- [ ] Preserve purchased products and variants. Test the stock warning separately from the order-history block.
+- [ ] Verify unique product and brand names, brand lifecycle, optional brand links, valid category paths and direct-root dependency counts.
+- [ ] Create a simple product with exactly one internal variant. Verify unique dynamic combinations, omitted choices and stable IDs when options change.
+- [ ] Reject equality and below-cost prices. Test omitted cost, zero cost, independent overrides, selective price changes, restored inheritance and atomic rejection.
+- [ ] Test shared photo references, cross-product rejection, partial selections, primary replacement, reassignment, last-photo protection, upload limits, invalid content and failed-write cleanup.
+- [ ] Distinguish untracked stock from zero. Verify opening counts, low-stock boundaries, mixed availability, full sellout, restocking and concurrent last-unit purchases.
+- [ ] Preserve purchased products and variants. Verify the balance and movement log stay consistent after failures and removal attempts.
 - [ ] Keep cost out of public resources. Snapshot the purchased variant, price and quantity when orders are implemented.

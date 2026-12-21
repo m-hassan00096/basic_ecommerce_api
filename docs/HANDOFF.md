@@ -1,6 +1,6 @@
 # Development handoff
 
-**20 December 2026 · One online store and one dashboard**
+**21 December 2026 · One online store and one dashboard**
 
 ## Branch history
 
@@ -18,9 +18,9 @@ The next prefix is `0005-` as of this revision. Recheck branches and pull reques
 
 Build for one Next.js store, one React dashboard and one Laravel 12 backend. Use a single customer directory, catalog, inventory and order flow. Keep customer identity independent from staff access.
 
-Start with the [products discussion](modules/PRODUCTS.md). The owner approved unique product names, dynamic options, one default variant for simple products, optional inventory tracking, no overselling, visible sellouts, low-stock thresholds and variant images. Brands have `name` and `is_active`. A product can have no brand. Preserve purchased products and variants. Warn on deletion when stock remains. Discounts are deferred.
+Start with the [product requirements](modules/PRODUCTS.md#confirmed-requirements) and [operating rules](modules/PRODUCTS.md#confirmed-operating-rules). Tracking is a product choice. Keep balances, thresholds and movement history per variant. Manage variants through separate APIs and preserve their identities. Price and cost inherit independently. Staff choose which variants inherit a price change. Several variants may use the same product photo. Brand lifecycle rules are agreed. Defer discounts and switching tracked products to untracked.
 
-Review [stock and availability](modules/PRODUCTS.md#inventory-and-availability), [variant identity and pricing](modules/PRODUCTS.md#variant-identity-and-pricing) and [brand and upload defaults](modules/PRODUCTS.md#brands-and-other-defaults) before implementation. The proposed tracking fields, price inheritance, SKU generation, brand lifecycle and specific upload limits are still open.
+Review [reusable options](modules/PRODUCTS.md#reusable-options), [partial photo selection and deletion](modules/PRODUCTS.md#photo-selection-and-deletion), [selective pricing examples](modules/PRODUCTS.md#applying-a-new-price) and [remaining defaults](modules/PRODUCTS.md#brands-and-other-defaults). Confirm how to preserve stock history when removing items. The option-level photo fallback, price freeze and upload limits remain proposals.
 
 The [category API](modules/CATEGORIES.md) has merged into `development`. Apply the category migration with `php artisan migrate` and configure the public storage link for optional images. Ten dashboard routes require explicit operation permissions. Two storefront routes return visible categories by list or slug. The role seeder is unchanged.
 
@@ -103,7 +103,7 @@ Boost MCP returned version-specific documentation and the staff schema. This Boo
 
 ## Next work
 
-1. Continue [product decisions](modules/PRODUCTS.md#decisions-to-discuss) on `0004-feature/products-and-variants`. Keep the [checkout contract](modules/CLIENTS.md#guest-checkout) for the orders phase.
+1. Continue [product decisions](modules/PRODUCTS.md#decisions-to-discuss) on `0004-feature/products-and-variants`. After decisions are settled, review a dashboard UI concept before writing application code. Keep the [checkout contract](modules/CLIENTS.md#guest-checkout) for the orders phase.
 2. Keep the staff permission matrix deferred until the business grants are confirmed. Preserve existing assignments.
 3. Verify the React integration and avatar storage link, then check domain and cookie settings for the dashboard and store.
 4. Configure the chosen SMTP provider and test delivery in the deployed environment. Live delivery and deployment remain open.

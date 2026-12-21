@@ -24,14 +24,17 @@ One online store uses Next.js, a React dashboard and a Laravel 12 monolith backe
 | --- | --- |
 | PROD-01 | Require a unique product name, slug, active flag and selling price. Cost is optional. Include `description` and `short_description`. |
 | PROD-02 | Whenever a cost is present, the selling price must be strictly greater than cost. Equality is invalid. |
-| PROD-03 | Support multiple images, exactly one primary image and an optional video. A selected variant can display its own image. Upload limits remain under discussion. |
+| PROD-03 | Use one gallery with exactly one primary photo and an optional video. Each variant may reference a photo in that gallery. Support shared references and a primary fallback. |
 | PROD-04 | Allow no category, one root, or one root and one of its children. Reject a child alone or a mismatched pair. |
 | PROD-05 | Simple products have one internal default variant. Support dynamic options for variable products. Use the variant ID as the sellable identity. |
-| PROD-06 | Allow untracked inventory at creation. For tracked items, prohibit overselling, show Out of stock on depletion and support a low-stock threshold. |
+| PROD-06 | Choose tracking per product. Keep balances and low-stock thresholds per variant. Prevent overselling and show sold-out options. Allow untracked products at creation. |
 | PROD-07 | Preserve products and variants referenced by orders. Permit deactivation. Allow deletion when the product has no orders and warn if stock remains. |
-| BRAND-01 | Add a Brands module with `name` and `is_active`. Product membership is optional through `brand_id`. |
+| PROD-08 | Manage variants through separate APIs. Retain existing variant identities and data when adding combinations. |
+| PROD-09 | Inherit price and cost independently with per-variant overrides. Allow selective price inheritance and validate all effective values together. |
+| PROD-10 | Record inventory movements with quantity changes, before and after balances, actor, reason, timestamp and source reference. |
+| BRAND-01 | A brand has a unique `name` and `is_active`. Product membership is optional through `brand_id`. Active products block brand deactivation. Any linked product blocks deletion. |
 
-Discounts are deferred. See [product decisions still to discuss](modules/PRODUCTS.md#decisions-to-discuss). This phase has no application code, migrations, routes or permission grants yet.
+Discounts and switching tracked products to untracked are deferred. Finalize product decisions and review a dashboard UI concept before implementation. See [product decisions still to discuss](modules/PRODUCTS.md#decisions-to-discuss). This phase has no application code, migrations, routes or permission grants yet.
 
 ## Phase 3 · Categories
 
